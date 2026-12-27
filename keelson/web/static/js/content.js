@@ -13,14 +13,14 @@ export function pick(entry) {
 // ─── Overview page ──────────────────────────────────────────
 
 export const hero = {
-  eyebrow: { en: "Coding agent", zh: "编码 Agent" },
+  eyebrow: { en: "How Keelson works", zh: "Keelson 工作原理" },
   title: {
-    en: "Learns your ways, checks its own work, stays out of trouble, keeps your rules, takes it all back.",
-    zh: "会自进化、不骗你、不闯祸、不失忆、能撤销的编码 Agent。",
+    en: "A coding agent with a record of every change",
+    zh: "从代码改动到独立验证，逐步查看执行过程",
   },
   lead: {
-    en: "The model only writes text; Keelson reads the files, makes the edits and runs the commands for it. So Keelson can stand guard at every step: it runs your tests itself before believing \"done\", deletes only into the Recycle Bin, undoes a whole turn including what shell commands did, keeps your rules word for word across a context fold, and turns your lasting preferences into skills.",
-    zh: "模型只会输出文字，读文件、改代码、跑命令都由 Keelson 代为执行。所以它能在每一步替你把关：改完代码自己跑测试核实，删除只进回收站，每一轮都能连 shell 的改动一起撤销，你定的规矩在上下文压缩后原样保留，你的长期偏好沉淀成技能。",
+    en: "The model proposes edits. Keelson checks permissions, runs the tools and records their output. Review the diff and independent test results, then decide which file changes to keep.",
+    zh: "模型提出修改方案，Keelson 负责检查权限、调用工具并记录输出。你可以对照代码差异和独立测试结果，决定保留或撤销哪些文件改动。",
   },
   primary: { en: "Watch a guided replay", zh: "看一次带讲解的回放" },
   secondaryLive: { en: "Open the console", zh: "打开控制台" },
@@ -29,42 +29,42 @@ export const hero = {
 
 export const problems = [
   {
-    title: { en: "It learns how you like things", zh: "会自进化：记得你喜欢怎么做" },
+    title: { en: "Preferences become skills", zh: "将长期偏好转化为技能" },
     body: {
       en: "Tell it once — “from now on, explain code as bullet points” — and that becomes a skill it applies next time. A skill only changes if the new version is no worse than the old one.",
       zh: "说一次就够——“以后解释代码都用要点列表”——它会沉淀成一条技能，下次自动套用。技能只有在新版本不比旧版本差时才会更新。",
     },
   },
   {
-    title: { en: "It does not claim work it did not check", zh: "不骗你：完成由运行时核实" },
+    title: { en: "Independent test results", zh: "独立验证测试结果" },
     body: {
       en: "After a turn that changed code, Keelson runs the project's tests itself and shows a badge: verified, checks fail, or not verified. \"Tests pass\" without a passing run is flagged.",
       zh: "改过代码的一轮，Keelson 自己跑项目的测试，结论前挂上徽章：已验证、未通过、或未验证。模型说“测试通过”却没有对应的成功运行，会被标出来。",
     },
   },
   {
-    title: { en: "It cannot wreck your machine", zh: "不闯祸：删除只进回收站" },
+    title: { en: "Deletion safeguards", zh: "删除操作保护" },
     body: {
       en: "Deleting from the shell is refused; delete_files moves things to the Recycle Bin. The home folder, drive roots and disk-erasing commands are refused in every mode.",
       zh: "shell 里的删除命令一律拒绝，删除只能经 delete_files 进回收站。删主目录、盘符根，或者擦盘，在任何模式下都拒绝。",
     },
   },
   {
-    title: { en: "It keeps your rules after a fold", zh: "不失忆：压缩后不忘你的规矩" },
+    title: { en: "Rules survive context compression", zh: "压缩上下文后保留原始规则" },
     body: {
       en: "Your rules are kept word for word in a task ledger outside the conversation, with the goal and the plan, and go back in unchanged after the context is folded.",
       zh: "你说过的规则按原话存进任务账本，连同目标和计划，放在对话之外；上下文折叠后原样放回。",
     },
   },
   {
-    title: { en: "Undo covers shell commands", zh: "能撤销：连 shell 的改动一起撤" },
+    title: { en: "Undo file changes from the shell", zh: "撤销命令行产生的文件改动" },
     body: {
       en: "Each turn starts with a snapshot of the project. /undo puts back everything the turn changed, including files that commands created, changed or deleted.",
       zh: "每一轮开始前给项目拍快照。/undo 还原这一轮的全部改动，包括命令新建、修改、删除的文件。",
     },
   },
   {
-    title: { en: "It changes only what you asked for", zh: "不乱改：只动该动的文件" },
+    title: { en: "Review edits outside the task", zh: "审阅超出任务范围的修改" },
     body: {
       en: "Files you @-mention and files the model declares make up the scope. Changing anything else asks you first, and the review marks it.",
       zh: "你 @ 的文件加上模型声明的文件构成范围。改范围外的文件要先问你，审阅时也会单独标出。",

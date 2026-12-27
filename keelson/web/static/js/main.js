@@ -32,9 +32,12 @@ function show(force = false) {
   const name = routeName();
   if (name === currentRoute && !force) return;
   currentRoute = name;
+  document.title = `Keelson · ${t(`nav.${name}`)}`;
+  setDrawer(false);
   if (unmount) unmount();
   clear(view);
   view.dataset.route = name;
+  renderStatus();
   view.scrollTop = 0;
   unmount = routes[name].mount(view);
   for (const link of document.querySelectorAll("#nav a")) {
@@ -63,17 +66,46 @@ function renderStatus() {
     kind = "replay";
     label = t("status.replay");
   }
+  if (isStatic && currentRoute === "home") label = t("run.recorded");
   pill.dataset.kind = kind;
   text.textContent = label;
+  pill.title = label;
   document.getElementById("version").textContent = session.server.version ? `v${session.server.version}` : "";
 }
 
 // -- session list (live mode only) -----------------------------------------------
 
+const workspace = document.getElementById("workspace");
+const drawerButton = document.getElementById("sessions-toggle");
 const sessionsEl = document.getElementById("sessions");
+const compact = matchMedia("(max-width: 1020px)");
+
+function setDrawer(open) {
+  workspace.classList.toggle("open", open);
+  drawerButton.setAttribute("aria-expanded", String(open));
+}
+drawerButton.addEventListener("click", () => {
+  const open = !workspace.classList.contains("open");
+  setDrawer(open);
+  if (open) workspace.querySelector("button")?.focus();
+});
+compact.addEventListener("change", () => setDrawer(false));
+document.addEventListener("pointerdown", (event) => {
+  if (!workspace.contains(event.target) && !drawerButton.contains(event.target)) setDrawer(false);
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && workspace.classList.contains("open")) {
+    setDrawer(false);
+    drawerButton.focus();
+  }
+});
+workspace.addEventListener("click", (event) => {
+  if (event.target.closest(".session-open, .sessions-head button")) setDrawer(false);
+});
 let sessionsKey = "";
 
 function renderSessions() {
+  workspace.hidden = drawerButton.hidden = !session.server.live;
   if (!session.server.live) { clear(sessionsEl); return; }
   // Titles and busy flags come from the stream of the session being viewed
   // and from the periodic listing for the others.
@@ -141,7 +173,17 @@ function toggleTheme() {
 }
 
 const langToggle = document.getElementById("lang-toggle");
-function renderLangToggle() { langToggle.textContent = getLang() === "zh" ? "EN" : "中"; }
+function renderLangToggle() {
+  langToggle.textContent = getLang() === "zh" ? "EN" : "中";
+  const label = (element, value) => {
+    element.title = value;
+    element.setAttribute("aria-label", value);
+  };
+  label(drawerButton, t("sessions.title"));
+  label(document.getElementById("theme-toggle"), t("palette.theme"));
+  label(document.getElementById("palette-trigger"), `${t("palette.open")} · Ctrl K`);
+  for (const link of document.querySelectorAll("#nav a")) label(link, t(`nav.${link.dataset.route}`));
+}
 const toggleLang = () => setLang(getLang() === "zh" ? "en" : "zh");
 
 document.getElementById("theme-toggle").addEventListener("click", toggleTheme);
@@ -180,7 +222,6 @@ getJSON("casestudy").then((study) => { hasCases = Boolean(study.available); case
 // ?lang=en|zh and ?theme=light|dark pin the presentation for a shared link.
 const params = new URLSearchParams(location.search);
 if (["en", "zh"].includes(params.get("lang"))) setLang(params.get("lang"));
-if (["light", "dark"].includes(params.get("theme"))) document.documentElement.dataset.theme = params.get("theme");
 
 document.documentElement.lang = getLang() === "zh" ? "zh-CN" : "en";
 applyStatic();

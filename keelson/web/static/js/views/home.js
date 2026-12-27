@@ -5,6 +5,7 @@ import { features, hero, pick, problems, stages, steps } from "../content.js";
 import { clear, h, svg } from "../dom.js";
 import { t } from "../i18n.js";
 import { loadReplay, session } from "../session.js";
+import { mountInspector } from "./runInspector.js";
 
 const REPO = "https://github.com/ALTERLK/keelson";
 
@@ -55,7 +56,7 @@ function setupCard(checks) {
     return h("section", { class: "card setup" },
       h("h2", {}, t("home.static.title")),
       h("p", { class: "card-note" }, t("home.static.body")),
-      h("pre", { class: "code" }, `git clone ${REPO}.git\ncd keelson\nstart.bat        # Windows\n./start.sh       # macOS / Linux`),
+      h("pre", { class: "code", tabindex: 0 }, `git clone ${REPO}.git\ncd keelson\nstart.bat        # Windows\n./start.sh       # macOS / Linux`),
     );
   }
   const hasKey = checks.some((check) => check.id === "key" && check.status === "ok");
@@ -71,13 +72,21 @@ function setupCard(checks) {
               check.fix ? h("div", { class: "check-fix" }, check.fix) : null))))
       : null,
     session.server.live || hasKey ? null
-      : h("pre", { class: "code" }, `keelson init      # ${t("home.setup.init")}\nkeelson doctor    # ${t("home.setup.doctor")}`),
+      : h("pre", { class: "code", tabindex: 0 }, `keelson init      # ${t("home.setup.init")}\nkeelson doctor    # ${t("home.setup.doctor")}`),
   );
 }
 
 export function mount(root) {
-  const page = h("div", { class: "page home" });
-  root.append(page);
+  // boot() supplies the list of shipped recordings, then the router remounts us.
+  if (session.booting) {
+    root.append(h("div", { class: "page muted", role: "status" }, t("common.loading")));
+    return () => {};
+  }
+  const inspector = h("section", { class: "ri" });
+  const page = h("div", { class: "overview" });
+  root.append(h("div", { class: "page home" }, inspector, page));
+  const dispose = mountInspector(inspector);
+  inspector.hidden = !inspector.childElementCount;
   let alive = true;
   let selected = "gate";
   let checks = [];
@@ -87,7 +96,7 @@ export function mount(root) {
     clear(page).append(
       h("header", { class: "hero" },
         h("div", { class: "eyebrow" }, pick(hero.eyebrow)),
-        h("h1", {}, pick(hero.title)),
+        h(inspector.hidden ? "h1" : "h2", {}, pick(hero.title)),
         h("p", { class: "hero-lead" }, pick(hero.lead)),
         h("div", { class: "hero-actions" },
           h("button", { type: "button", class: "btn primary large", onclick: startTour }, pick(hero.primary)),
@@ -137,5 +146,5 @@ export function mount(root) {
   if (!isStatic) {
     getJSON("doctor").then((result) => { if (alive) { checks = result.checks; render(); } }).catch(() => {});
   }
-  return () => { alive = false; };
+  return () => { alive = false; dispose(); };
 }
