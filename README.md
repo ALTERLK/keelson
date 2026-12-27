@@ -13,9 +13,13 @@
   <a href="https://alterlk.github.io/keelson/?lang=zh"><img src="https://img.shields.io/badge/demo-%E6%B5%8F%E8%A7%88%E5%99%A8%E9%87%8C%E7%9B%B4%E6%8E%A5%E7%9C%8B-f6c177" alt="在线演示"></a>
 </p>
 
-**一个不会骗你、不会闯大祸、能完整撤销、不会失忆的编码 Agent。** Windows 原生，DeepSeek 优先，中文界面，终端和桌面窗口都能用：Windows 上[下载](#下载与安装)解压就能双击运行，不用装 Python。
+**让 Agent 只用 PowerShell 改文件，`/undo` 还能撤销吗？**
 
-编码 Agent 最让人头疼的，往往不是“不够聪明”，而是这几件事：说做完了其实没做完；一条命令删光了主目录；出事以后撤不回来；聊久了忘了你定的规矩；让它改一行，它顺手改了十个文件。Keelson 把对这五件事的保障做进**运行时**：不靠提示词，也不用你自己写钩子，默认就开着。
+在这段 [24 秒的运行回放](https://alterlk.github.io/keelson/?lang=zh&trace=04-undo-shell#/console) 里，Agent 先生成一份报告、备份 `stats.py`，再给原文件加一行注释。撤销后，注释消失了，备份和报告也一起消失了。回放不需要 API Key。
+
+Keelson 是一个面向 Windows 的编码助手，提供桌面版和命令行，默认使用 DeepSeek。每轮开始时，它用独立的 Git 仓库给项目文件做快照。你可以看它改了什么、实际跑了哪些测试，再决定保留还是撤销。已经发出的网络请求、数据库写入等操作无法靠快照撤回。
+
+[下载 Windows 版](#下载与安装) · [看一次失败测试怎么修](https://alterlk.github.io/keelson/?lang=zh&trace=01-fix-failing-test#/console) · [查看撤销范围](docs/zh/safety.md)
 
 <p align="center">
   <a href="https://alterlk.github.io/keelson/?lang=zh"><img src="docs/assets/screenshots/replay-zh.gif" alt="控制台回放一次真实运行：读代码、跑测试、定位 bug、修改、验证" width="92%"></a>

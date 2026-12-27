@@ -13,15 +13,19 @@
   <a href="https://alterlk.github.io/keelson/?lang=en"><img src="https://img.shields.io/badge/demo-watch%20a%20replay-f6c177" alt="Live demo"></a>
 </p>
 
-**A coding agent that does not claim work it did not check, does not run catastrophic commands, can take back
-everything a turn did, and does not forget your rules.** Windows-native, DeepSeek first, Chinese and English
-interface, in a terminal or its own window. On Windows, [download](#download-and-install), unzip and
-double-click; no Python needed.
+**What does `/undo` do when a coding agent makes every edit through PowerShell?**
 
-What hurts most with coding agents is often not a lack of intelligence. It is these: "done, all tests pass"
-when they were never run; one command that wipes the home folder; no way back afterwards; rules forgotten after
-a long session; a one-line request that edits ten files. Keelson builds safeguards against these five into the
-**runtime**. They do not depend on the prompt or on hooks you write yourself, and they are on by default.
+[Watch a 24-second replay](https://alterlk.github.io/keelson/?lang=en&trace=04-undo-shell#/console).
+The agent writes a report, copies `stats.py` and adds a comment to the original.
+One `/undo` restores the original file and removes both new files. The replay uses
+a recorded session in Chinese. You can follow the commands without an API key.
+
+Keelson is a Windows coding agent with a desktop app, a CLI and a choice of English or Chinese.
+It defaults to DeepSeek. A separate Git repository snapshots project files before each turn.
+Inspect the diff and the test output before deciding which changes to keep. The snapshot cannot reverse
+a database write or a network request.
+
+[Download for Windows](#download-and-install) · [Replay a test fix](https://alterlk.github.io/keelson/?lang=en&trace=01-fix-failing-test#/console) · [Undo limits](docs/safety.md)
 
 <p align="center">
   <a href="https://alterlk.github.io/keelson/?lang=en"><img src="docs/assets/screenshots/replay-en.gif" alt="The console replaying a recorded run: read code, run tests, find the bug, fix it, verify" width="92%"></a>
