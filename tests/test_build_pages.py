@@ -32,6 +32,17 @@ def test_static_build_is_self_contained(tmp_path):
     # The page is told there is no server behind it...
     index = (out / "index.html").read_text(encoding="utf-8")
     assert 'name="keelson-mode" content="static"' in index
+    url = "https://alterlk.github.io/keelson/"
+    assert index.count('name="description"') == 1
+    assert f'rel="canonical" href="{url}"' in index
+    assert f'property="og:image" content="{url}social-preview.png"' in index
+    assert 'name="twitter:card" content="summary_large_image"' in index
+    assert "<noscript>" in index and "https://github.com/ALTERLK/keelson" in index
+    assert (out / "social-preview.png").read_bytes() == (ROOT / "docs/assets/pages-preview.png").read_bytes()
+    for local in ("index.html", "desktop.html"):
+        assert url not in (builder.STATIC_DIR / local).read_text(encoding="utf-8")
+    assert not (builder.STATIC_DIR / "social-preview.png").exists()
+
     # ...and everything it would have asked the API for is on disk instead.
     traces = json.loads((out / "data" / "traces.json").read_text(encoding="utf-8"))
     assert counts["traces"] == len(traces) >= 1

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -28,6 +29,35 @@ from keelson.web.server import STATIC_DIR  # noqa: E402
 LIVE_META = '<meta name="keelson-mode" content="live">'
 STATIC_META = '<meta name="keelson-mode" content="static">'
 
+# Keep the public URL, preview and replay instructions out of local installations.
+PAGES_URL = "https://alterlk.github.io/keelson/"
+DESCRIPTION = (
+    "Replay a Windows coding agent at work. Inspect commands, file changes and test results, "
+    "then see how Keelson undoes edits made through PowerShell."
+)
+PAGES_META = f"""<meta name="description" content="{DESCRIPTION}">
+  <link rel="canonical" href="{PAGES_URL}">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Keelson · Coding agent replays">
+  <meta property="og:description" content="{DESCRIPTION}">
+  <meta property="og:url" content="{PAGES_URL}">
+  <meta property="og:image" content="{PAGES_URL}social-preview.png">
+  <meta property="og:image:width" content="1600">
+  <meta property="og:image:height" content="900">
+  <meta property="og:image:alt" content="Keelson restores stats.py and removes a report and a backup after /undo.">
+  <meta name="twitter:card" content="summary_large_image">
+  <noscript><style>body > .app {{ display: none; }}</style></noscript>"""
+
+NOSCRIPT = """<noscript>
+    <div class="page" role="main">
+      <h1>Keelson · Coding agent replays</h1>
+      <p>A coding agent uses PowerShell to write a report, back up <code>stats.py</code> and edit the original.
+        One <code>/undo</code> restores the file and removes the report and backup.</p>
+      <p>Enable JavaScript to replay the recorded commands and inspect the file changes.</p>
+      <p><a href="https://github.com/ALTERLK/keelson">View Keelson on GitHub</a></p>
+    </div>
+  </noscript>"""
+
 
 def _write_json(path: Path, value) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -38,12 +68,17 @@ def build(out: Path) -> dict[str, int]:
     if out.exists():
         shutil.rmtree(out)
     shutil.copytree(STATIC_DIR, out, ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copyfile(ROOT / "docs" / "assets" / "pages-preview.png", out / "social-preview.png")
 
     index = out / "index.html"
     html = index.read_text(encoding="utf-8")
     if LIVE_META not in html:
         raise SystemExit("index.html no longer carries the keelson-mode meta tag")
-    index.write_text(html.replace(LIVE_META, STATIC_META), encoding="utf-8", newline="\n")
+    html, count = re.subn(r'<meta name="description"[^>]*>', PAGES_META, html)
+    if count != 1 or "<body>" not in html:
+        raise SystemExit("expected one description and a body in index.html")
+    html = html.replace(LIVE_META, STATIC_META).replace("<body>", f"<body>\n  {NOSCRIPT}", 1)
+    index.write_text(html, encoding="utf-8", newline="\n")
 
     traces = list_traces([data.DEMO_TRACES_DIR])
     if not traces:

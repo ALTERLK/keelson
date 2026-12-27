@@ -55,9 +55,9 @@ def test_leaks_reports_what_is_left():
 def test_username_is_rewritten_only_as_a_whole_word(monkeypatch):
     from keelson.web.scrub import scrub_username
 
-    monkeypatch.setenv("USERNAME", "30802")
-    text = "/tmp/pytest-of-30802/pytest-0 took 130802 ms; id 308021; owner=30802."
-    assert scrub_username(text) == "/tmp/pytest-of-user/pytest-0 took 130802 ms; id 308021; owner=user."
+    monkeypatch.setenv("USERNAME", "00042")
+    text = "/tmp/pytest-of-00042/pytest-7 took 900042 ms; id 000428; owner=00042."
+    assert scrub_username(text) == "/tmp/pytest-of-user/pytest-7 took 900042 ms; id 000428; owner=user."
 
 
 def test_a_very_short_username_is_left_alone(monkeypatch):
