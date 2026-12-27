@@ -45,8 +45,8 @@ function loopDiagram(selected, onSelect) {
     root.append(node);
   });
   root.append(
-    svg("text", { x: cx, y: cy - 4, class: "loop-ring-center", "text-anchor": "middle" }, String(stages.findIndex((s) => s.id === selected) + 1).padStart(2, "0")),
-    svg("text", { x: cx, y: cy + 18, class: "loop-ring-sub", "text-anchor": "middle" }, `/ ${String(stages.length).padStart(2, "0")}`),
+    svg("text", { x: cx, y: cy - 4, class: "loop-ring-center", "text-anchor": "middle" }, stages.findIndex((s) => s.id === selected) + 1),
+    svg("text", { x: cx, y: cy + 18, class: "loop-ring-sub", "text-anchor": "middle" }, `/ ${stages.length}`),
   );
   return root;
 }
@@ -95,7 +95,6 @@ export function mount(root) {
     const stage = stages.find((s) => s.id === selected);
     clear(page).append(
       h("header", { class: "hero" },
-        h("div", { class: "eyebrow" }, pick(hero.eyebrow)),
         h(inspector.hidden ? "h1" : "h2", {}, pick(hero.title)),
         h("p", { class: "hero-lead" }, pick(hero.lead)),
         h("div", { class: "hero-actions" },
@@ -107,9 +106,8 @@ export function mount(root) {
 
       h("section", {},
         h("h2", { class: "section-title" }, t("home.problems")),
-        h("div", { class: "cards-3" }, problems.map((problem, index) =>
+        h("div", { class: "cards-3" }, problems.map((problem) =>
           h("article", { class: "card problem" },
-            h("span", { class: "problem-no" }, String(index + 1).padStart(2, "0")),
             h("h3", {}, pick(problem.title)),
             h("p", {}, pick(problem.body)))))),
 

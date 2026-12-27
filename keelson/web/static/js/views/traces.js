@@ -2,6 +2,7 @@
 
 import { fmtDuration, h } from "../dom.js";
 import { t } from "../i18n.js";
+import { summaryOf, titleOf } from "../recordings.js";
 import { loadReplay, session } from "../session.js";
 
 async function open(traceId, guided) {
@@ -12,8 +13,8 @@ async function open(traceId, guided) {
 function card(trace) {
   return h("article", { class: "card trace" },
     h("div", { class: "trace-main" },
-      h("h2", {}, trace.title),
-      trace.description ? h("p", { class: "card-note" }, trace.description) : null,
+      h("h2", {}, titleOf(trace)),
+      trace.description ? h("p", { class: "card-note" }, summaryOf(trace)) : null,
       h("div", { class: "trace-meta" },
         trace.model ? h("span", { class: "chip" }, trace.model) : null,
         h("span", {}, `${trace.events} ${t("traces.events")}`),

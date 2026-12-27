@@ -19,6 +19,8 @@
        It talks to Python through window.pywebview.api (keelson/desktop.py). -->
   <main class="wizard" id="wizard" aria-live="polite"></main>
   <div class="toasts" id="toast-root" aria-live="polite"></div>
-  <script type="module" src="js/desktop.js"></script>
+  <p id="load-error" role="alert" hidden>Some files did not load. Reload the page to try again.<br>有文件没有加载成功，请刷新页面重试。</p>
+  <!-- The error event also covers every module that desktop.js imports. -->
+  <script type="module" src="js/desktop.js" onerror="document.getElementById('load-error').hidden = false"></script>
 </body>
 </html>

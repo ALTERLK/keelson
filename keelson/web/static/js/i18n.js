@@ -228,6 +228,7 @@ const dict = {
     "replay.restart": "Restart",
     "replay.skip": "Skip to end",
     "replay.speed": "Speed",
+    "replay.translated": "Recorded in Chinese. In English:",
 
     "tool.input": "Input",
     "tool.output": "Output",
@@ -669,6 +670,7 @@ const dict = {
     "replay.restart": "重新播放",
     "replay.skip": "跳到结尾",
     "replay.speed": "速度",
+    "replay.translated": "",
 
     "tool.input": "输入",
     "tool.output": "输出",

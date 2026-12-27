@@ -6,6 +6,7 @@ import { clear, fmtCount, fmtDuration, h } from "../dom.js";
 import { highlight } from "../highlight.js";
 import { t } from "../i18n.js";
 import { renderMarkdown } from "../markdown.js";
+import { requestOf, titleOf } from "../recordings.js";
 import {
   actions, continueTour, ensureSomethingToShow, exitReplay, loadReplay, newSession, restartReplay,
   session, setGuided, subscribe, takeDraft,
@@ -94,7 +95,7 @@ export function mount(root) {
   function renderItem(item, previous) {
     switch (item.kind) {
       case "user":
-        return h("div", { class: "msg user" }, h("div", { class: "bubble" }, item.text));
+        return h("div", { class: "msg user" }, h("div", { class: "bubble" }, item.text, translation(item)));
       case "assistant": {
         const el = h("div", { class: "msg assistant" + (item.open ? " streaming" : "") },
           h("div", { class: "prose", html: renderMarkdown(item.text) }));
@@ -118,6 +119,14 @@ export function mount(root) {
         return h("div", { class: `marker ${item.tone || ""}`, "data-key": item.key || "" },
           h("span", { class: "marker-line" }), h("span", { class: "marker-text" }, item.text), h("span", { class: "marker-line" }));
     }
+  }
+
+  // The shipped recordings are in Chinese; the English interface adds a translation.
+  function translation(item) {
+    if (session.mode !== "replay") return null;
+    const asked = session.state.items.filter(({ kind }) => kind === "user");
+    const text = requestOf(session.traceId, asked.indexOf(item));
+    return text ? h("p", { class: "translation" }, h("span", {}, t("replay.translated")), text) : null;
   }
 
   // The end-of-turn verdict, from the checks that actually ran.
@@ -250,7 +259,7 @@ export function mount(root) {
           h("span", { class: "chip brand" }, t(past ? "sessions.viewing" : "console.replayOf")),
           shipped
             ? h("select", { class: "select", "aria-label": t("nav.traces"), onchange: (e) => loadReplay(e.target.value, { guided: session.guided }) },
-                session.traces.map((trace) => h("option", { value: trace.id, selected: trace.id === session.traceId }, trace.title)))
+                session.traces.map((trace) => h("option", { value: trace.id, selected: trace.id === session.traceId }, titleOf(trace))))
             : h("span", { class: "replay-title" }, session.traceMeta.title || past?.title || session.traceId),
           session.traceMeta.model ? h("span", { class: "muted small" }, session.traceMeta.model) : null,
           past?.resumable ? h("button", { type: "button", class: "btn primary", onclick: () => attempt(() => newSession(past.id)) }, t("sessions.resume")) : null,

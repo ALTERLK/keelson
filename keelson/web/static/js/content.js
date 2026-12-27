@@ -13,7 +13,6 @@ export function pick(entry) {
 // ─── Overview page ──────────────────────────────────────────
 
 export const hero = {
-  eyebrow: { en: "How Keelson works", zh: "Keelson 工作原理" },
   title: {
     en: "A coding agent with a record of every change",
     zh: "从代码改动到独立验证，逐步查看执行过程",

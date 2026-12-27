@@ -6,7 +6,7 @@
   <!-- "live" when served by `keelson web`; scripts/build_pages.py rewrites it to
        "static" for the hosted demo, where there is no server behind the page. -->
   <meta name="keelson-mode" content="live">
-  <meta name="description" content="Keelson — a self-evolving agent harness. The model proposes; the runtime checks, executes and records.">
+  <meta name="description" content="Keelson, a coding agent. Recorded sessions show each tool call, permission check, undo and test run.">
   <title>Keelson</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
@@ -104,6 +104,8 @@
   <div class="toasts" id="toast-root" aria-live="polite"></div>
   <div class="tooltip" id="tooltip" role="tooltip" hidden></div>
 
-  <script type="module" src="js/main.js"></script>
+  <p id="load-error" role="alert" hidden>Some files did not load. Reload the page to try again.<br>有文件没有加载成功，请刷新页面重试。</p>
+  <!-- The error event also covers every module that main.js imports. -->
+  <script type="module" src="js/main.js" onerror="document.getElementById('load-error').hidden = false"></script>
 </body>
 </html>

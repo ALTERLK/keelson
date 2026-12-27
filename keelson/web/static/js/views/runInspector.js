@@ -25,7 +25,6 @@ function icon(name) {
   return svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, svg("path", { d: paths[name] }));
 }
 const text = (key, count) => t(`run.${key}`).replace("{n}", count);
-const number = (n) => String(n).padStart(2, "0");
 const button = (cls, attrs, ...children) => h("button", { type: "button", class: cls, ...attrs }, ...children);
 
 function codeBlock(lines) {
@@ -290,7 +289,7 @@ function controls(example, data, initialStep, save) {
     timestamp.textContent = data.stops[step].t.toFixed(precision) + " s";
     pane.setAttribute("aria-label", labels[step]);
     pane.replaceChildren(...info.panel(data, step, view).filter(Boolean));
-    pos.textContent = `${number(step + 1)} / ${number(last + 1)}`;
+    pos.textContent = `${step + 1} / ${last + 1}`;
     pos.setAttribute("aria-label", labels[step]);
     prev.disabled = step === 0;
     next.disabled = step === last;
@@ -350,8 +349,7 @@ export function mountInspector(host) {
   let generation = 0;
   const title = h("div", { class: "ri-title" });
   const content = h("div");
-  const tabs = available.map((example) => button("", { onclick: () => select(example) },
-    h("span", { "aria-hidden": "true" }, example.id.slice(0, 2)), text(`${example.key}.tab`)));
+  const tabs = available.map((example) => button("", { onclick: () => select(example) }, text(`${example.key}.tab`)));
   host.append(h("div", { class: "ri-intro" }, title,
     h("div", { class: "ri-tabs", role: "group", "aria-label": text("recorded") }, tabs)), content);
 

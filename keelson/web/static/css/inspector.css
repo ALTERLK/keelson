@@ -9,9 +9,8 @@
 .overview .hero h2 { font-size: clamp(21px, 2vw, 27px); line-height: 1.3; letter-spacing: -.025em; max-width: 38ch; }
 @container (min-width: 920px) {
   .overview .hero { display: grid; grid-template-columns: minmax(0, 2fr) auto; gap: 6px 8%; }
-  .overview .hero .eyebrow { grid-column: 1; margin: 0; color: var(--muted); }
   .overview .hero h2, .overview .hero .hero-lead { grid-column: 1; }
-  .overview .hero .hero-actions { grid-area: 1/2/4/3; align-items: center; margin: 0; }
+  .overview .hero .hero-actions { grid-area: 1/2/3/3; align-items: center; margin: 0; }
   .overview .hero .hero-lead { margin: 0; font-size: 14px; }
 }
 .overview .hero-lead { max-width: 85ch; }
@@ -42,10 +41,8 @@
   font-size: 13px; padding: 10px 0 12px; margin-bottom: -1px;
   border: none; border-bottom: 2px solid transparent; white-space: nowrap; line-height: 1.4; font-weight: 510;
 }
-.ri .ri-tabs button span { font: 11px var(--mono); color: var(--muted); }
 .ri .ri-tabs button:hover { color: var(--brand); }
 .ri .ri-tabs button[aria-pressed=true] { color: var(--text); border-color: var(--brand); }
-.ri-tabs button[aria-pressed=true] span { color: var(--brand); }
 
 .ri-window, .ri-placeholder {
   background: var(--surface); border: 1px solid var(--border-strong); border-radius: 9px;
@@ -280,7 +277,7 @@
   .ri-title h1 { font-size: clamp(25px, 7.5cqw, 31px); }
   .ri-title p:last-child { font-size: 13px; line-height: 1.5; margin-top: 7px; }
   .ri-path { font-size: 11px; margin-bottom: 7px; }
-  .ri-path code, .ri .ri-tabs button span { font-size: 10px; }
+  .ri-path code { font-size: 10px; }
   .ri-clock { display: none; }
   .ri-tabs { width: 100%; gap: 1px; }
   .ri .ri-tabs button { flex: 1; padding: 7px 4px; font-size: 12px; }

@@ -3,6 +3,7 @@
 import { getJSON, isStatic } from "./api.js";
 import { clear, h, installTooltips } from "./dom.js";
 import { applyStatic, getLang, onLangChange, setLang, t } from "./i18n.js";
+import { titleOf } from "./recordings.js";
 import { installPaletteShortcut, openPalette, setCommands } from "./palette.js";
 import {
   boot, closeSession, ensureSomethingToShow, loadReplay, newSession, openLive, refreshSessions, session, subscribe,
@@ -200,7 +201,7 @@ setCommands(() => {
     .map((route) => ({ label: t(`nav.${route}`), hint: t("palette.go"), run: go(route) }));
   for (const trace of session.traces) {
     commands.push({
-      label: trace.title, hint: t("palette.replay"),
+      label: titleOf(trace), hint: t("palette.replay"),
       run: async () => { await loadReplay(trace.id, { guided: true }); location.hash = "#/console"; },
     });
   }
