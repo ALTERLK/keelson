@@ -83,7 +83,6 @@ ignore = [
     "E501",   # long lines (line-length above is a soft target)
     "B008",   # function call in arg default — used intentionally
     "E741",   # ambiguous var name (`l` for line)
-    "E722",   # bare except in tool wrappers, where any failure becomes a tool error string
     "B023",   # loop-var closure (used with immediate gather)
     "E402",   # import-not-at-top (one deliberate late import)
 ]

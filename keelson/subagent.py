@@ -1,6 +1,7 @@
-"""子代理系统 —— 内置代理类型 + 自定义代理类型的 fork-return 模式。
-镜像了 Claude Code 的 AgentTool：explore（只读）、plan（结构化）、general（全量工具），
-另外支持通过 .keelson/agents/*.md 定义用户自定义代理。"""
+"""Sub-agents: explore and plan (read-only), general, and custom ones from .keelson/agents/*.md.
+
+The types follow Claude Code's Agent tool.
+"""
 
 from __future__ import annotations
 
@@ -13,10 +14,8 @@ from .tools import tool_definitions
 
 # ─── Read-only tools (for explore and plan agents) ──────────
 
-# explore / plan 子代理只能拿到这几个只读工具，避免它们修改项目文件或系统状态。
 READ_ONLY_TOOLS = {"read_file", "list_files", "grep_search"}
 
-# explore 子代理的系统提示词：定位为“代码库搜索专家”，强调只读、快速搜索和清晰汇报。
 EXPLORE_PROMPT = """You are a file search specialist for Keelson. You excel at thoroughly navigating and exploring codebases.
 
 === CRITICAL: READ-ONLY MODE - NO FILE MODIFICATIONS ===
@@ -45,7 +44,6 @@ NOTE: You are meant to be a fast agent that returns output as quickly as possibl
 
 Complete the user's search request efficiently and report your findings clearly."""
 
-# plan 子代理的系统提示词：只读分析当前代码结构，并输出结构化的实现计划。
 PLAN_PROMPT = """You are a Plan agent — a READ-ONLY sub-agent specialized for designing implementation plans.
 
 IMPORTANT CONSTRAINTS:
@@ -64,7 +62,6 @@ Return a structured plan with:
 3. Critical files for implementation
 4. Potential risks or considerations"""
 
-# general 子代理的系统提示词：允许使用除 agent 外的完整工具集，适合独立完成更复杂任务。
 GENERAL_PROMPT = """You are an agent for Keelson. Given the user's message, you should use the tools available to complete the task. Complete the task fully—don't gold-plate, but don't leave it half-done. When you complete the task, respond with a concise report covering what was done and any key findings — the caller will relay this to the user, so it only needs the essentials.
 
 Your strengths:
@@ -81,12 +78,10 @@ Guidelines:
 
 # ─── Custom agent discovery ─────────────────────────────────
 
-# 自定义代理发现结果的进程内缓存；读取 .keelson/agents/*.md 后会复用，避免每次调用 agent 工具都扫目录。
 _cached_custom_agents: dict[str, dict] | None = None
 
 
 def _discover_custom_agents() -> dict[str, dict]:
-    """发现用户级和项目级自定义代理，并按代理名称返回配置。"""
     global _cached_custom_agents
     if _cached_custom_agents is not None:
         return _cached_custom_agents
@@ -102,7 +97,6 @@ def _discover_custom_agents() -> dict[str, dict]:
 
 
 def _load_agents_from_dir(directory: Path, agents: dict[str, dict]) -> None:
-    """从指定目录读取 Markdown 代理定义，并合并到 agents 字典中。"""
     if not directory.is_dir():
         return
     for entry in directory.iterdir():
@@ -115,7 +109,6 @@ def _load_agents_from_dir(directory: Path, agents: dict[str, dict]) -> None:
             name = meta.get("name") or entry.stem
             allowed_tools = None
             if "allowed-tools" in meta:
-                # allowed-tools 是逗号分隔的工具白名单；缺省时会在 get_sub_agent_config 中开放全部非 agent 工具。
                 allowed_tools = [s.strip() for s in meta["allowed-tools"].split(",")]
             agents[name] = {
                 "name": name,
@@ -124,25 +117,21 @@ def _load_agents_from_dir(directory: Path, agents: dict[str, dict]) -> None:
                 "system_prompt": result.body,
             }
         except Exception:
-            # 单个自定义代理文件解析失败时不影响整个程序启动或其他代理加载。
+            # One broken file must not hide the other agents.
             pass
 
 
-
-
 def get_sub_agent_config(agent_type: str) -> dict:
-    """根据代理类型生成 Agent 运行时需要的 system_prompt 和 tools 配置。"""
+    """The system prompt and tools for an agent type."""
     custom = _discover_custom_agents().get(agent_type)
     if custom:
         if custom["allowed_tools"]:
-            # 自定义代理显式声明工具白名单时，只授予白名单中的工具。
             tools = [t for t in tool_definitions if t["name"] in custom["allowed_tools"]]
         else:
-            # 不允许子代理再调用 agent 工具，避免递归创建子代理导致控制流复杂化。
+            # Sub-agents cannot start more sub-agents.
             tools = [t for t in tool_definitions if t["name"] != "agent"]
         return {"system_prompt": custom["system_prompt"], "tools": tools}
 
-    # 内置 explore / plan 使用相同的只读工具集合。
     read_only = [t for t in tool_definitions if t["name"] in READ_ONLY_TOOLS]
 
     if agent_type == "explore":
@@ -153,11 +142,10 @@ def get_sub_agent_config(agent_type: str) -> dict:
         return {"system_prompt": GENERAL_PROMPT, "tools": [t for t in tool_definitions if t["name"] != "agent"]}
 
 
-# ─── 可用的agent类型(for system prompt) ──────────────
+# ─── Agent types listed in the system prompt ────────────────
 
 
 def get_available_agent_types() -> list[dict[str, str]]:
-    """返回系统提示词中可展示的全部代理类型说明，包括内置代理和自定义代理。"""
     types = [
         {"name": "explore", "description": "Fast, read-only codebase search and exploration"},
         {"name": "plan", "description": "Read-only analysis with structured implementation plans"},
@@ -169,7 +157,7 @@ def get_available_agent_types() -> list[dict[str, str]]:
 
 
 def build_agent_descriptions() -> str:
-    """把自定义代理类型格式化成 Markdown，供主 Agent 注入到系统提示词中。"""
+    """The custom agents as a system prompt section, or an empty string."""
     types = get_available_agent_types()
     if len(types) <= 3:
         return ""  # Only built-in types, already in system prompt
@@ -182,6 +170,5 @@ def build_agent_descriptions() -> str:
 
 
 def reset_agent_cache() -> None:
-    """清空自定义代理缓存；测试或运行中刷新 .keelson/agents 配置时使用。"""
     global _cached_custom_agents
     _cached_custom_agents = None

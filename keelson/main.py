@@ -52,7 +52,7 @@ from .ui import (
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="keelson",
-        description="Keelson — a self-evolving agent harness",
+        description="Keelson coding agent",
         add_help=False,
     )
     parser.add_argument("prompt", nargs="*", help="One-shot prompt")
@@ -917,7 +917,6 @@ async def run_print(agent: Agent, prompt: str, output_format: str = "text", out=
 
 
 def main() -> None:
-    """CLI 程序入口：准备运行配置，创建 Agent，并按参数选择一次性执行或交互模式。"""
     # Windows consoles default to a legacy codepage (GBK on zh-CN); force UTF-8
     # so spinner glyphs and non-ASCII tool output never raise UnicodeEncodeError.
     for _stream in (sys.stdout, sys.stderr):
@@ -952,12 +951,10 @@ def main() -> None:
         run = doctor.doctor_main if sys.argv[1] == "doctor" else doctor.init_main
         sys.exit(run(sys.argv[2:]))
 
-    # 解析命令行参数，例如 --plan、--resume、--model，以及可选的一次性 prompt。
     args = parse_args()
     _load_env_file()
 
     if args.help:
-        # 自定义帮助文本，展示 Keelson 支持的启动参数和 REPL 内置命令。
         print("""
 Usage: keelson [options] [prompt]
        keelson web [--port 8765] [--replay] [--no-open]    start the web console
@@ -1001,15 +998,12 @@ Examples:
 """)
         sys.exit(0)
 
-    # 将命令行布尔开关统一转换成 Agent 内部使用的权限模式。
     permission_mode = _resolve_permission_mode(args)
-    # 模型优先使用命令行参数，其次读取 .env 中的 MODEL，最后回落到默认模型。
     model = args.model or os.environ.get("MODEL") or models.DEFAULT_MODEL
     resolved_api_base, resolved_api_key, resolved_use_openai = _resolve_api_config(args.api_base)
     if models.retirement_note(model):
         print_warning(models.retirement_note(model) + " Run `keelson init` to switch.")
 
-    # 没有可用 API key 时无法调用模型，直接提示配置方式并退出。
     if not resolved_api_key:
         print_error(
             "No model is configured.\n"
@@ -1019,7 +1013,6 @@ Examples:
         )
         sys.exit(1)
 
-    # 创建主 Agent。OpenAI-compatible 和 Anthropic 原生接口使用不同的 base URL 参数名传入。
     agent = Agent(
         permission_mode=permission_mode,
         model=model,
@@ -1032,7 +1025,6 @@ Examples:
     )
 
     # Resume session
-    # --resume 会加载最近一次会话，把历史消息恢复到新建的 Agent 中。
     if args.resume:
         session_id = get_latest_session_id()
         if not session_id:
@@ -1040,7 +1032,6 @@ Examples:
         elif not agent.resume(session_id):
             print_info("No session found to resume.")
 
-    # 如果命令行后面带了普通文本参数，就拼成一次性 prompt；否则进入交互式 REPL。
     prompt = " ".join(args.prompt) if args.prompt else None
 
     if args.print_mode:
@@ -1053,7 +1044,6 @@ Examples:
 
     if prompt:
         # One-shot mode
-        # 一次性模式：执行完用户 prompt 后进程结束。
         try:
             asyncio.run(run_one_shot(agent, prompt))
         except Exception as e:
@@ -1061,7 +1051,6 @@ Examples:
             sys.exit(1)
     else:
         # Interactive REPL
-        # 交互模式：启动循环读取用户输入，直到用户退出。
         asyncio.run(run_repl(agent))
 
 

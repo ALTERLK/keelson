@@ -21,7 +21,6 @@ from keelson.platforms import kill_process_tree, no_window_flags, trash
 from keelson.platforms import shell as platform_shell
 
 ToolDef = dict  # Anthropic tool schema dict
-#权限模式
 PermissionMode = str  # "default" | "plan" | "acceptEdits" | "bypassPermissions" | "dontAsk"
 
 # update_task and declare_scope only record things in Keelson's own state: no files, nothing to undo.
@@ -29,19 +28,10 @@ READ_TOOLS = {"read_file", "list_files", "grep_search", "compact_context", "upda
 EDIT_TOOLS = {"write_file", "edit_file", "delete_files", "skill_evolve", "skill_create"}
 
 
-#并发安全的工具可以并行运行（只读，无副作用）
+# These only read, so several can run at the same time.
 CONCURRENCY_SAFE_TOOLS = {"read_file", "list_files", "grep_search"}
 
 
-
-
-
-
-
-# 注意：get_active_tool_definitions 的真正定义在本文件下方（紧邻 _activated_tools），
-# 此处原有一份重复定义会被下方那份遮蔽，已删除。
-
-#工具定义
 tool_definitions: list[ToolDef] = [
     {
         "name": "read_file",
@@ -285,10 +275,7 @@ tool_definitions: list[ToolDef] = [
 ]
 
 
-
-
-
-#----------------------工具调用----------------------------
+# ─── file tools ────────────────────────────────────────────
 
 def _resolve_tool_path(raw_path: str, *, must_exist: bool = True) -> Path:
     """The path as given, or, for an absolute path from another machine (say
@@ -328,7 +315,6 @@ def _as_positive_int(value, default: int) -> int:
     return number if number > 0 else default
 
 
-#读取文件并且在读取文件的基础上添加行号
 def _read_file(inp:dict) -> str:
     try:
         path = _resolve_tool_path(inp["file_path"])
@@ -417,15 +403,14 @@ def _auto_update_memory_index(file_path:str) -> None:
     except Exception:
         pass
 
-#-------------------------编辑助手，符号规范化+差异化------------------------
+# ─── editing ───────────────────────────────────────────────
 
-#将各种Unicode引号字符统一转换为标准的ASCII直引号。
+# Curly and straight quotes count as equal when looking for the text to replace.
 def _normalize_quotes(s: str) -> str:
     s = re.sub("[\u2018\u2019\u2032]", "'", s)
     s = re.sub('[\u201c\u201d\u2033]', '"', s)
     return s
 
-#查询匹配到的字符串
 def _find_actual_string(file_content: str, search_string: str) -> str | None:
     if search_string in file_content:
         return search_string
@@ -439,7 +424,6 @@ def _find_actual_string(file_content: str, search_string: str) -> str | None:
 DIFF_MAX_LINES = 80
 
 
-#生成差异（unified diff，带两行上下文）
 def _generate_diff(old_content: str, new_content: str) -> str:
     import difflib
 
@@ -477,7 +461,6 @@ def _locate(tf: textio.TextFile, old: str) -> str | None:
     return None
 
 
-#编辑文件
 def _edit_file(inp: dict) -> str:
     try:
         old, new = inp["old_string"], inp["new_string"]
@@ -608,8 +591,7 @@ def _grep_search(inp: dict) -> str:
         return f"Error searching: {e}"
 
 
-
-#--------截断过长的工具调用结果
+# ─── long results ──────────────────────────────────────────
 
 MAX_RESULT_CHARS = 50000
 
@@ -625,13 +607,8 @@ def _truncate_result(result:str) -> str:
     )
 
 
-
-
-
-
-#----------延迟工具激活---------------------------
+# ─── tools loaded on request ───────────────────────────────
 _activated_tools: set[str] = set()
-
 
 
 def reset_activated_tools() -> None:
@@ -649,11 +626,11 @@ def get_deferred_tool_names(all_tools: list[ToolDef] | None = None) -> list[str]
     tools = all_tools if all_tools is not None else tool_definitions
     return [t["name"] for t in tools if t.get("deferred") and t["name"] not in _activated_tools]
 
-#执行shell命令
+# ─── shell ─────────────────────────────────────────────────
 #
-# 多行命令。POSIX 的 `sh -c` 会把每一行都执行；Windows 的 `cmd /c` 只执行第一行，
-# 其余的静默丢弃——模型以为跑了三条命令，其实只跑了一条（bench/casestudy 第 1、2 轮
-# 里反复出现）。所以在 Windows 上，多行命令写成一个临时批处理文件再执行。
+# `sh -c` runs every line of a command. `cmd /c` runs the first and silently drops the
+# rest, so the model believes in commands that never ran (bench/casestudy, rounds 1 and 2).
+# On Windows a command with several lines therefore goes through a temporary batch file.
 
 def _multiline_quote_problem(command: str, *, windows: bool = IS_WIN) -> str | None:
     """Why this command cannot be run as written, or None.
@@ -1168,8 +1145,8 @@ def save_project_rule(rule: str) -> Path:
     return target
 
 
-#----------------执行工具调用-----------------------
-# 'agent' 和 'skill' 这两个工具在 agent.py 中处理，以避免循环依赖。"
+# ─── running a tool ────────────────────────────────────────
+# agent.py handles 'agent' and 'skill' itself; importing it here would be circular.
 
 async def execute_tool(
     name: str, inp: dict, read_file_state: dict[str, float] | None = None
@@ -1194,7 +1171,6 @@ async def execute_tool(
                 verb = "writing" if name == "write_file" else "editing"
                 return f"Warning: {inp['file_path']} was modified externally since your last read. Please read_file again before {verb}."
 
-    #搜索和激活延迟加载的工具。
     if name == "tool_search":
         query = (inp.get("query") or "").lower()
         deferred = [t for t in tool_definitions if t.get("deferred")]
@@ -1259,7 +1235,7 @@ async def execute_tool(
     # slow disk or a large grep never stalls other sessions or the event stream.
     result = _truncate_result(await asyncio.to_thread(handler, inp))
 
-    # 更新时间
+    # Our own edit must not look like a change made by someone else.
     if name in ("write_file", "edit_file") and read_file_state is not None and not result.startswith("Error"):
         abs_path = str(_resolve_tool_path(inp["file_path"], must_exist=False).resolve())
         try:
@@ -1270,10 +1246,8 @@ async def execute_tool(
     return result
 
 
-
 def reset_permission_cache() -> None:
     global _cached_rules
     _cached_rules = None
-
 
 

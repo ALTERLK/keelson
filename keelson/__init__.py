@@ -1,8 +1,7 @@
-"""Keelson — a self-evolving agent harness.
+"""Keelson, a local coding agent.
 
-A local Agent Runtime that orchestrates model reasoning, tool calls, a permission
-gateway, context folding, long-term memory, retrievable + self-evolving Skills,
-MCP tools and sub-agents.
+The runtime runs the tool calls the model asks for behind a permission gate and
+handles context folding, long-term memory, skills, MCP tools and sub-agents.
 """
 
 __version__ = "0.4.0"
