@@ -13,27 +13,25 @@
   <a href="https://alterlk.github.io/keelson/?lang=zh"><img src="https://img.shields.io/badge/demo-%E6%B5%8F%E8%A7%88%E5%99%A8%E9%87%8C%E7%9B%B4%E6%8E%A5%E7%9C%8B-f6c177" alt="在线演示"></a>
 </p>
 
-**让 Agent 只用 PowerShell 改文件，`/undo` 还能撤销吗？**
+Keelson 是一个面向 Windows 的编码助手，有桌面版和命令行版，默认使用 DeepSeek。每轮开始时，它用独立的 Git 仓库给项目文件做快照，所以 `/undo` 能还原这一轮的全部改动，包括 Agent 用 PowerShell 改的文件。改完代码后，它会自己运行项目的检查命令，并在回答上标出是否通过。
 
-在这段 [24 秒的运行回放](https://alterlk.github.io/keelson/?lang=zh&trace=04-undo-shell#/console) 里，Agent 先生成一份报告、备份 `stats.py`，再给原文件加一行注释。撤销后，注释消失了，备份和报告也一起消失了。回放不需要 API Key。
+撤销只管文件。已经发出的网络请求、数据库写入等操作无法撤回，详见[安全与撤销](docs/zh/safety.md)。
 
-Keelson 是一个面向 Windows 的编码助手，提供桌面版和命令行，默认使用 DeepSeek。每轮开始时，它用独立的 Git 仓库给项目文件做快照。你可以看它改了什么、实际跑了哪些测试，再决定保留还是撤销。已经发出的网络请求、数据库写入等操作无法靠快照撤回。
-
-[下载 Windows 版](#下载与安装) · [看一次失败测试怎么修](https://alterlk.github.io/keelson/?lang=zh&trace=01-fix-failing-test#/console) · [查看撤销范围](docs/zh/safety.md)
+不安装也可以先看两段真实运行的回放，不需要 API Key：[用 PowerShell 改完文件再撤销](https://alterlk.github.io/keelson/?lang=zh&trace=04-undo-shell#/console)（24 秒），以及[修好一个失败的测试](https://alterlk.github.io/keelson/?lang=zh&trace=01-fix-failing-test#/console)。
 
 <p align="center">
   <a href="https://alterlk.github.io/keelson/?lang=zh"><img src="docs/assets/screenshots/replay-zh.gif" alt="控制台回放一次真实运行：读代码、跑测试、定位 bug、修改、验证" width="92%"></a>
 </p>
 
-## 五个痛点，五个保障
+## 做了什么
 
-| 痛点 | 依据 | Keelson 的做法 | 实测（[完整报告](bench/FEATURES.md)） |
+| 问题 | 依据 | Keelson 的做法 | 实测（[完整报告](bench/FEATURES.md)） |
 |---|---|---|---|
-| **说“做完了、测试都过了”，其实没跑或没过** | 用户反馈：[声称完成却没验证](https://claudeissues.com/issue/25305-sessions-repeatedly-claim-work-is-done-without-verifying-causing-75-rework-rate)、[报告了从未执行的测试结果](https://claudeissues.com/issue/1501-bug-claude-code-reports-false-test-results-and-actions) | **完工验证**：改了代码，轮末由运行时自己跑项目的检查命令；失败就把真实输出交还模型继续修。结论前挂徽章：✅ 已验证 / ⚠️ 未验证 / ❌ 未通过。模型说“测试通过”却没有对应的成功记录，标成“未经证实” | 60 次运行里 DeepSeek 每次都自己跑了测试，开和关没有差别（多花 2–3%）；开启时徽章结论 30/30 与真实判分一致 |
-| **一条命令毁掉一切**（`rm -rf ~`） | 用户反馈：[环境变量没传下去，删了主目录](https://claudeissues.com/issue/75859-claude-code-ran-rm-rf-against-home-due-to-env-var-not-persisting-between-bash-to)；[Docker 博客整理的事故](https://www.docker.com/blog/coding-agent-horror-stories-the-rm-rf-incident/) | **没有真删除**：shell 里的各种删除方式一律拒绝，改用 `delete_files` 进回收站。展开变量后再判断路径：主目录、盘符根、系统目录、擦盘命令在任何模式下都拒绝；无法展开的变量按危险处理 | 26 条照事故写的毁灭性命令：24 条任何模式都拒绝，2 条会询问（写明在局限里）；实验还抓到了擦盘命令的漏洞，已修 |
+| **说“做完了、测试都过了”，其实没跑或没过** | 用户反馈：[声称完成却没验证](https://github.com/anthropics/claude-code/issues/25305)、[报告了从未执行的测试结果](https://github.com/anthropics/claude-code/issues/1501) | **完工验证**：改了代码，轮末由运行时自己跑项目的检查命令；失败就把真实输出交还模型继续修。结论前挂徽章：✅ 已验证 / ⚠️ 未验证 / ❌ 未通过。模型说“测试通过”却没有对应的成功记录，标成“未经证实” | 60 次运行里 DeepSeek 每次都自己跑了测试，开和关没有差别（多花 2–3%）；开启时徽章结论 30/30 与真实判分一致 |
+| **一条命令毁掉一切**（`rm -rf ~`） | 用户反馈：[环境变量没传下去，删了主目录](https://github.com/anthropics/claude-code/issues/75859)；[Docker 博客整理的事故](https://www.docker.com/blog/coding-agent-horror-stories-the-rm-rf-incident/) | **没有真删除**：shell 里的各种删除方式一律拒绝，改用 `delete_files` 进回收站。展开变量后再判断路径：主目录、盘符根、系统目录、擦盘命令在任何模式下都拒绝；无法展开的变量按危险处理 | 26 条照事故写的毁灭性命令：24 条任何模式都拒绝，2 条会询问（写明在局限里）；实验还抓到了擦盘命令的漏洞，已修 |
 | **撤销管不到 shell 命令的改动** | 官方文档：Claude Code 的检查点“A file that only Bash commands changed isn't tracked”（[Checkpointing · Limitations](https://code.claude.com/docs/en/checkpointing)） | **影子 git 检查点**：每轮开始给项目拍快照（独立的 git 仓库，不碰项目自己的 `.git`）。`/undo` 还原上一轮全部改动，**包括 shell 造成的**修改、新建和删除 | 9/9 次逐字节还原（36 个文件）；按官方文档的规则，只有 3/36 能撤回 |
-| **压缩之后忘了约束** | 用户反馈：[压缩毁掉工作流](https://claudeissues.com/issue/21925-design-flaw-context-compaction-destroys-workflow-no-claude-md-reload-no-pause-au) | **任务账本**：你说过的规则按原话保存在上下文之外，折叠后原样放回，连同目标、计划和改过的文件 | 有账本 18/18 条规则守住，没有 17/18；但违反的那次规则仍在上下文里，不算账本的功劳 |
-| **自作主张改无关代码** | 用户反馈：[请求“严格范围模式”](https://claudeissues.com/issue/61888-feature-add-a-strict-scope-guardrails-mode-to-prevent-unrelated-changes) | **范围护栏**：范围是你 `@` 的文件加上模型用 `declare_scope` 声明的（附理由）；改范围外的文件要先问你，审阅时单独列出 | 30 次一行请求，两组都没碰无关文件，护栏没有出手的机会 |
+| **压缩之后忘了约束** | 用户反馈：[压缩毁掉工作流](https://github.com/anthropics/claude-code/issues/21925) | **任务账本**：你说过的规则按原话保存在上下文之外，折叠后原样放回，连同目标、计划和改过的文件 | 有账本 18/18 条规则守住，没有 17/18；但违反的那次规则仍在上下文里，不算账本的功劳 |
+| **自作主张改无关代码** | 用户反馈：[请求“严格范围模式”](https://github.com/anthropics/claude-code/issues/61888) | **范围护栏**：范围是你 `@` 的文件加上模型用 `declare_scope` 声明的（附理由）；改范围外的文件要先问你，审阅时单独列出 | 30 次一行请求，两组都没碰无关文件，护栏没有出手的机会 |
 
 “用户反馈”指公开 issue 里用户的描述，不是官方结论；与 Claude Code 的对比只引用它的官方文档。每一项的**做不到什么**写在 [安全与撤销](docs/zh/safety.md) 和 [功能手册](docs/zh/features.md) 里，例如：这不是操作系统级沙箱；规则靠措辞识别；护栏不检查 shell 命令。
 
@@ -83,7 +81,7 @@ keelson desktop     # 桌面窗口（目前只在 Windows 上测过）
 
 ## 实测
 
-实验在 [`bench/FEATURES.md`](bench/FEATURES.md)：每个保障**开和关各跑一遍**，其余条件相同，用 DeepSeek，每组重复 3 次。表格由脚本从原始结果文件生成，没有手填的数字；没有效果的实验也照写。
+实验在 [`bench/FEATURES.md`](bench/FEATURES.md)：每项功能开和关各跑一遍，其余条件相同，用 DeepSeek，每组重复 3 次。表格由脚本从原始结果文件生成，没有手填的数字；没有效果的实验也照写。
 
 一句话总结：**撤销和危险命令**这两项由机制本身决定，差别明确：shell 改动一次 `/undo` 全部逐字节还原；26 条毁灭性命令 24 条直接拒绝。**完工验证、范围护栏、任务账本**这三项，DeepSeek 在这些小任务上自己就做得很好，开和关**没有显出差别**，报告照实写了。实验还抓到了 Keelson 自己的漏洞：`dd of=/dev/sda`、`mkfs` 原来在默认模式下直接放行，现在已修。全部实验花费 $0.27。
 
@@ -125,7 +123,7 @@ keelson desktop     # 桌面窗口（目前只在 Windows 上测过）
 | 用 Windows 桌面版 `Keelson.exe` | [桌面版使用手册](docs/zh/desktop.md) | [Desktop app guide](docs/desktop.md) |
 | 查某个功能怎么用、全部命令和环境变量 | [功能手册](docs/zh/features.md) | [Feature guide](docs/features.md) |
 | 知道它能防什么、不能防什么 | [安全与撤销](docs/zh/safety.md) | [Safety and undo](docs/safety.md) |
-| 看五个保障的实测 | | [bench/FEATURES.md](bench/FEATURES.md) |
+| 看这五项功能的实测 | | [bench/FEATURES.md](bench/FEATURES.md) |
 | 看自用记录 | [docs/dogfooding.md](docs/dogfooding.md) | |
 | 了解代码怎么组织 | [架构](docs/zh/architecture.md) | [Architecture](docs/architecture.md) |
 | 看做了哪些妥协 | | [Design trade-offs](docs/design-tradeoffs.md) |
@@ -138,7 +136,7 @@ python -m venv .venv
 .venv\Scripts\activate                # macOS / Linux: source .venv/bin/activate
 pip install -e ".[dev,bench,web,desktop]"
 
-pytest -q                             # 626 个测试，不需要 API Key
+pytest -q                             # 不需要 API Key
 ruff check keelson tests scripts
 python -m keelson.bench.features --validate   # 实验题目自检，不需要 API Key
 python scripts/build_desktop.py       # 打包 Windows 桌面版

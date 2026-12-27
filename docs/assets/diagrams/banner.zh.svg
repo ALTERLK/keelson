@@ -5,7 +5,7 @@
 <g class="mark" transform="translate(44,40) scale(2.1)"><path d="M16 4v24"/><path d="M16 9c-5 1-8 4-9 9"/><path d="M16 9c5 1 8 4 9 9"/><path d="M16 17c-3 .6-5 2.4-6 5.5"/><path d="M16 17c3 .6 5 2.4 6 5.5"/></g>
 <text class="name" x="122" y="92">Keelson</text>
 <text class="tag" x="48" y="146">模型只管提议，执行由运行时把关。</text>
-<text class="lead" x="48" y="172">用 Python 写的可自进化 Agent 运行时，底层不依赖任何 Agent 框架。</text>
+<text class="lead" x="48" y="172">用 Python 写的编程 Agent，底层不依赖任何 Agent 框架。</text>
 <rect class="pill" x="48.0" y="194" width="56.5" height="24" rx="12"/><text class="pill-text" x="76.2" y="210" text-anchor="middle">权限门</text>
 <rect class="pill" x="112.5" y="194" width="68.0" height="24" rx="12"/><text class="pill-text" x="146.5" y="210" text-anchor="middle">循环保护</text>
 <rect class="pill" x="188.5" y="194" width="79.5" height="24" rx="12"/><text class="pill-text" x="228.2" y="210" text-anchor="middle">上下文折叠</text>

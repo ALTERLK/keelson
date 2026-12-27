@@ -5,7 +5,7 @@
 <g class="mark" transform="translate(44,40) scale(2.1)"><path d="M16 4v24"/><path d="M16 9c-5 1-8 4-9 9"/><path d="M16 9c5 1 8 4 9 9"/><path d="M16 17c-3 .6-5 2.4-6 5.5"/><path d="M16 17c3 .6 5 2.4 6 5.5"/></g>
 <text class="name" x="122" y="92">Keelson</text>
 <text class="tag" x="48" y="146">The model proposes. The runtime decides, executes and records.</text>
-<text class="lead" x="48" y="172">A self-evolving agent harness in Python, with no agent framework underneath.</text>
+<text class="lead" x="48" y="172">A coding agent written in Python, with no agent framework underneath.</text>
 <rect class="pill" x="48.0" y="194" width="118.6" height="24" rx="12"/><text class="pill-text" x="107.3" y="210" text-anchor="middle">permission gate</text>
 <rect class="pill" x="174.6" y="194" width="86.4" height="24" rx="12"/><text class="pill-text" x="217.8" y="210" text-anchor="middle">loop guard</text>
 <rect class="pill" x="269.0" y="194" width="118.6" height="24" rx="12"/><text class="pill-text" x="328.3" y="210" text-anchor="middle">context folding</text>

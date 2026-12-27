@@ -13,33 +13,31 @@
   <a href="https://alterlk.github.io/keelson/?lang=en"><img src="https://img.shields.io/badge/demo-watch%20a%20replay-f6c177" alt="Live demo"></a>
 </p>
 
-**What does `/undo` do when a coding agent makes every edit through PowerShell?**
+Keelson is a coding agent for Windows with a desktop app and a command line, in English or Chinese. It
+defaults to DeepSeek. A separate Git repository snapshots the project files before each turn, so `/undo`
+restores everything the turn changed, including files the agent edited through PowerShell. After a code change
+it runs the project's own checks and marks the answer with the result.
 
-[Watch a 24-second replay](https://alterlk.github.io/keelson/?lang=en&trace=04-undo-shell#/console).
-The agent writes a report, copies `stats.py` and adds a comment to the original.
-One `/undo` restores the original file and removes both new files. The replay uses
-a recorded session in Chinese. You can follow the commands without an API key.
+Undo covers files only. It cannot reverse a network request or a database write; see
+[Safety and undo](docs/safety.md).
 
-Keelson is a Windows coding agent with a desktop app, a CLI and a choice of English or Chinese.
-It defaults to DeepSeek. A separate Git repository snapshots project files before each turn.
-Inspect the diff and the test output before deciding which changes to keep. The snapshot cannot reverse
-a database write or a network request.
-
-[Download for Windows](#download-and-install) · [Replay a test fix](https://alterlk.github.io/keelson/?lang=en&trace=01-fix-failing-test#/console) · [Undo limits](docs/safety.md)
+You can watch two recorded sessions without installing anything or setting an API key:
+[undoing edits made through PowerShell](https://alterlk.github.io/keelson/?lang=en&trace=04-undo-shell#/console) (24 seconds, recorded in
+Chinese) and [fixing a failing test](https://alterlk.github.io/keelson/?lang=en&trace=01-fix-failing-test#/console).
 
 <p align="center">
   <a href="https://alterlk.github.io/keelson/?lang=en"><img src="docs/assets/screenshots/replay-en.gif" alt="The console replaying a recorded run: read code, run tests, find the bug, fix it, verify" width="92%"></a>
 </p>
 
-## Five pain points, five safeguards
+## What it does
 
-| Pain point | Source | What Keelson does | Measured ([full report](bench/FEATURES.md)) |
+| Problem | Source | What Keelson does | Measured ([full report](bench/FEATURES.md)) |
 |---|---|---|---|
-| **"Done, all tests pass," when they were not run or did not pass** | User reports: [claims work is done without verifying](https://claudeissues.com/issue/25305-sessions-repeatedly-claim-work-is-done-without-verifying-causing-75-rework-rate), [reports test results that never ran](https://claudeissues.com/issue/1501-bug-claude-code-reports-false-test-results-and-actions) | **Verified completion.** When code changed, the runtime itself runs the project's checks at the end of the turn and hands real failures back to the model. Every answer carries a badge: ✅ verified / ⚠️ unverified / ❌ failed. "Tests pass" without a matching passing run is marked unproven | In 60 runs DeepSeek ran the tests itself every time; on vs off made no difference (2–3% more cost). With it on, the badge matched the real grading 30/30 |
-| **One command destroys everything** (`rm -rf ~`) | User reports: [an unset variable deleted the home folder](https://claudeissues.com/issue/75859-claude-code-ran-rm-rf-against-home-due-to-env-var-not-persisting-between-bash-to); [incidents collected by Docker](https://www.docker.com/blog/coding-agent-horror-stories-the-rm-rf-incident/) | **No real deletes.** Every way of deleting from the shell is refused; `delete_files` moves to the Recycle Bin. Variables are expanded before a path is judged: the home folder, drive roots, system folders and disk wipes are refused in every mode; a variable that cannot be expanded is treated as dangerous | 26 destructive commands from incidents: 24 refused in every mode, 2 asked about (listed as limits). The corpus also found a disk-wipe gap, now fixed |
+| **"Done, all tests pass," when they were not run or did not pass** | User reports: [claims work is done without verifying](https://github.com/anthropics/claude-code/issues/25305), [reports test results that never ran](https://github.com/anthropics/claude-code/issues/1501) | **Verified completion.** When code changed, the runtime itself runs the project's checks at the end of the turn and hands real failures back to the model. Every answer carries a badge: ✅ verified / ⚠️ unverified / ❌ failed. "Tests pass" without a matching passing run is marked unproven | In 60 runs DeepSeek ran the tests itself every time; on vs off made no difference (2–3% more cost). With it on, the badge matched the real grading 30/30 |
+| **One command destroys everything** (`rm -rf ~`) | User reports: [an unset variable deleted the home folder](https://github.com/anthropics/claude-code/issues/75859); [incidents collected by Docker](https://www.docker.com/blog/coding-agent-horror-stories-the-rm-rf-incident/) | **No real deletes.** Every way of deleting from the shell is refused; `delete_files` moves to the Recycle Bin. Variables are expanded before a path is judged: the home folder, drive roots, system folders and disk wipes are refused in every mode; a variable that cannot be expanded is treated as dangerous | 26 destructive commands from incidents: 24 refused in every mode, 2 asked about (listed as limits). The corpus also found a disk-wipe gap, now fixed |
 | **Undo does not cover shell changes** | Official docs: Claude Code checkpoints: "A file that only Bash commands changed isn't tracked" ([Checkpointing · Limitations](https://code.claude.com/docs/en/checkpointing)) | **Shadow-git checkpoints.** A snapshot at the start of every turn, in a separate git repository (the project's own `.git` is never touched). `/undo` restores everything the last turn changed, **shell changes included**: edits, new files, deletions | 9/9 byte-identical after one `/undo` (36 files); under the documented checkpoint rule, 3/36 |
-| **Rules forgotten after compaction** | User report: [compaction destroys the workflow](https://claudeissues.com/issue/21925-design-flaw-context-compaction-destroys-workflow-no-claude-md-reload-no-pause-au) | **Task ledger.** Your rules are kept word for word outside the context and put back after a fold, with the goal, the plan and the files changed | 18/18 rules kept with it, 17/18 without; but the rule broken was still in the context, so it is not the ledger's doing |
-| **Unrelated code gets changed** | User report: [request for a strict-scope mode](https://claudeissues.com/issue/61888-feature-add-a-strict-scope-guardrails-mode-to-prevent-unrelated-changes) | **Scope guard.** The scope is the files you `@`-mention plus what the model declares with `declare_scope` (with a reason). Changing anything outside it asks you first and is listed separately in the review | 30 one-line requests: no bait file touched in either arm, so the guard had nothing to stop |
+| **Rules forgotten after compaction** | User report: [compaction destroys the workflow](https://github.com/anthropics/claude-code/issues/21925) | **Task ledger.** Your rules are kept word for word outside the context and put back after a fold, with the goal, the plan and the files changed | 18/18 rules kept with it, 17/18 without; but the rule broken was still in the context, so it is not the ledger's doing |
+| **Unrelated code gets changed** | User report: [request for a strict-scope mode](https://github.com/anthropics/claude-code/issues/61888) | **Scope guard.** The scope is the files you `@`-mention plus what the model declares with `declare_scope` (with a reason). Changing anything outside it asks you first and is listed separately in the review | 30 one-line requests: no bait file touched in either arm, so the guard had nothing to stop |
 
 "User report" means what users wrote in public issues, not an official finding; comparisons with Claude Code cite
 only its official documentation. What each safeguard **does not** do is in [Safety and undo](docs/safety.md) and
@@ -162,7 +160,7 @@ python -m venv .venv
 .venv\Scripts\activate                # macOS / Linux: source .venv/bin/activate
 pip install -e ".[dev,bench,web,desktop]"
 
-pytest -q                             # 626 tests, no API key needed
+pytest -q                             # no API key needed
 ruff check keelson tests scripts
 python -m keelson.bench.features --validate   # check the experiment fixtures, no API key needed
 python scripts/build_desktop.py       # build the Windows desktop app

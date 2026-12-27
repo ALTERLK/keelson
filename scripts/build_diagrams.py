@@ -471,8 +471,8 @@ def banner(lang: str, *, force_dark: bool = False) -> str:
     t = lambda en, zh: pick(lang, en, zh)  # noqa: E731
     height = 250
     tagline = t("The model proposes. The runtime decides, executes and records.", "模型只管提议，执行由运行时把关。")
-    sub = t("A self-evolving agent harness in Python, with no agent framework underneath.",
-            "用 Python 写的可自进化 Agent 运行时，底层不依赖任何 Agent 框架。")
+    sub = t("A coding agent written in Python, with no agent framework underneath.",
+            "用 Python 写的编程 Agent，底层不依赖任何 Agent 框架。")
     pills = t(["permission gate", "loop guard", "context folding", "skill evolution", "trace replay"],
               ["权限门", "循环保护", "上下文折叠", "技能自进化", "轨迹回放"])
     stages = t(["model", "gate", "tool", "result", "fold"], ["模型", "权限门", "工具", "回写", "折叠"])
