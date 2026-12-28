@@ -76,25 +76,53 @@ export function fmtDuration(seconds) {
   return Math.floor(whole / 60) + " min " + (whole % 60) + " s";
 }
 
-// One shared tooltip, driven by a `data-tip` attribute on any element.
+// One shared tooltip, driven by a `data-tip` attribute on any element. It follows
+// the mouse; keyboard focus, Enter and a tap open it next to the element, where it
+// stays until the element loses focus, Escape, or a click somewhere else.
 export function installTooltips() {
   const tip = document.getElementById("tooltip");
   let current = null;
-  document.addEventListener("pointermove", (event) => {
-    const target = event.target.closest?.("[data-tip]");
-    if (!target) {
-      if (current) { tip.hidden = true; current = null; }
-      return;
-    }
+  let pinned = false;
+
+  function hide() {
+    current?.removeAttribute("aria-describedby");
+    current = null;
+    pinned = false;
+    tip.hidden = true;
+  }
+
+  function show(target, pin, { x, above, below }) {
     if (target !== current) {
+      hide();
       current = target;
+      target.setAttribute("aria-describedby", tip.id);
       tip.textContent = target.dataset.tip;
       tip.hidden = false;
     }
-    const pad = 14;
-    const rect = tip.getBoundingClientRect();
-    const x = Math.min(event.clientX + pad, window.innerWidth - rect.width - 8);
-    const y = event.clientY + pad + rect.height > window.innerHeight ? event.clientY - rect.height - pad : event.clientY + pad;
-    tip.style.transform = `translate(${Math.max(8, x)}px, ${Math.max(8, y)}px)`;
+    pinned = pin;
+    const { width, height } = tip.getBoundingClientRect();
+    const y = below + height > window.innerHeight ? above - height : below;
+    tip.style.transform = `translate(${Math.max(8, Math.min(x, window.innerWidth - width - 8))}px, ${Math.max(8, y)}px)`;
+  }
+
+  const beside = (el) => { const box = el.getBoundingClientRect(); return { x: box.left, above: box.top - 8, below: box.bottom + 8 }; };
+  const tipOf = (event) => event.target.closest?.("[data-tip]");
+
+  document.addEventListener("pointermove", (event) => {
+    if (current && !current.isConnected) hide();   // redrawn while its text was showing
+    const target = tipOf(event);
+    if (!target) { if (!pinned) hide(); return; }
+    if (event.pointerType === "touch" || (pinned && target === current)) return;
+    show(target, false, { x: event.clientX + 14, above: event.clientY - 14, below: event.clientY + 14 });
   });
+  document.addEventListener("focusin", (event) => {
+    const target = tipOf(event);
+    if (target?.matches(":focus-visible")) show(target, true, beside(target));
+  });
+  document.addEventListener("focusout", hide);
+  document.addEventListener("click", (event) => {
+    const target = tipOf(event);
+    if (target && !(pinned && target === current)) show(target, true, beside(target)); else hide();
+  });
+  document.addEventListener("keydown", (event) => { if (event.key === "Escape") hide(); });
 }

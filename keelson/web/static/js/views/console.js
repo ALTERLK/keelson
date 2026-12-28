@@ -20,8 +20,10 @@ const SPAN_KIND = { model_stream: "model", tool: "tool", confirm_wait: "wait" };
 
 let inspectorTab = "overview"; // remembered across route changes
 
-function helpButton(key) {
-  return h("button", { type: "button", class: "help", "aria-label": "?", "data-tip": pick(help[key]) }, "?");
+function helpButton(key, topic) {
+  return h("button", {
+    type: "button", class: "help", "aria-label": t("help.about").replace("{topic}", topic), "data-tip": pick(help[key]),
+  }, "?");
 }
 
 export function mount(root) {
@@ -83,9 +85,9 @@ export function mount(root) {
     } else if (working) working.remove();
 
     renderTour();
+    renderDock();   // before scrolling: the first one takes space from the feed
     if (stick) feed.scrollTop = feed.scrollHeight;
 
-    renderDock();
     renderInspector();
     renderConfirm();
   }
@@ -215,7 +217,7 @@ export function mount(root) {
     if (caption.anchor === "call" && caption.callId) target = feed.querySelector(`[data-call="${CSS.escape(caption.callId)}"]`);
     else if (caption.anchor === "marker") target = [...feed.querySelectorAll(".marker")].pop();
     else if (caption.anchor === "inspector") target = inspector;
-    else if (caption.anchor === "conversation") target = [...feed.querySelectorAll(".msg.user")].pop();
+    else if (caption.anchor === "conversation") target = [...feed.querySelectorAll(".msg.user .bubble")].pop();
     else if (caption.anchor === "last") target = feed.lastElementChild;   // a badge or notice just added
     target?.classList.add("spotlight");
     if (target && target !== inspector) target.scrollIntoView({ block: "nearest" });
@@ -328,7 +330,7 @@ export function mount(root) {
   }
 
   function panelTitle(label, helpKey) {
-    return h("h3", {}, label, helpKey ? helpButton(helpKey) : null);
+    return h("h3", {}, label, helpKey ? helpButton(helpKey, label) : null);
   }
 
   function overviewPanels(state) {
@@ -365,7 +367,7 @@ export function mount(root) {
           stat(t("inspect.asked"), counts.asked, counts.asked ? "warn" : ""),
           stat(t("inspect.denied"), counts.denied, counts.denied ? "bad" : ""),
         ),
-        h("h3", { class: "sub" }, t("inspect.guards"), helpButton("guards")),
+        h("h3", { class: "sub" }, t("inspect.guards"), helpButton("guards", t("inspect.guards"))),
         h("div", { class: "stats three" },
           stat(t("inspect.loopGuard"), counts.loopGuard, counts.loopGuard ? "warn" : ""),
           stat(t("inspect.folds"), counts.folds),
@@ -488,9 +490,6 @@ export function mount(root) {
   }
 
   function reviewPanels(state) {
-    if (session.mode !== "live") {
-      return [h("section", { class: "panel" }, panelTitle(t("inspect.tab.review")), h("p", { class: "muted" }, t("review.liveOnly")))];
-    }
     loadReview();
     const out = [];
     if (state.lastVerify) {
@@ -564,9 +563,6 @@ export function mount(root) {
   }
 
   function taskPanels() {
-    if (session.mode !== "live") {
-      return [h("section", { class: "panel" }, panelTitle(t("inspect.tab.task")), h("p", { class: "muted" }, t("review.liveOnly")))];
-    }
     loadLedger();
     const data = ledger.data;
     if (!data) return [h("section", { class: "panel" }, h("p", { class: "muted" }, t("common.loading")))];
@@ -598,21 +594,23 @@ export function mount(root) {
 
   function renderInspector() {
     const { state } = session;
-    const tabs = ["overview", "review", "task", "perf", "timeline"];
-    const body = inspectorTab === "perf" ? perfPanels(state) : inspectorTab === "timeline" ? timelinePanel(state)
-      : inspectorTab === "review" ? reviewPanels(state) : inspectorTab === "task" ? taskPanels(state) : overviewPanels(state);
+    // A recording has no project folder behind it: nothing to review, undo or plan.
+    const tabs = session.mode === "live" ? ["overview", "review", "task", "perf", "timeline"] : ["overview", "perf", "timeline"];
+    const shown = tabs.includes(inspectorTab) ? inspectorTab : "overview";
+    const body = shown === "perf" ? perfPanels(state) : shown === "timeline" ? timelinePanel(state)
+      : shown === "review" ? reviewPanels(state) : shown === "task" ? taskPanels(state) : overviewPanels(state);
     const scroll = inspector.querySelector(".inspector-body")?.scrollTop ?? 0;
     clear(inspector).append(
       h("div", { class: "tabs", role: "tablist" }, tabs.map((tab) =>
         h("button", {
-          type: "button", role: "tab", class: "tab" + (tab === inspectorTab ? " active" : ""),
-          "aria-selected": tab === inspectorTab ? "true" : "false",
+          type: "button", role: "tab", class: "tab" + (tab === shown ? " active" : ""),
+          "aria-selected": tab === shown ? "true" : "false",
           onclick: () => { inspectorTab = tab; schedule(); },
         }, t(`inspect.tab.${tab}`)))),
       h("div", { class: "inspector-body" }, body),
     );
     const bodyEl = inspector.querySelector(".inspector-body");
-    bodyEl.scrollTop = inspectorTab === "timeline" ? bodyEl.scrollHeight : scroll;
+    bodyEl.scrollTop = shown === "timeline" ? bodyEl.scrollHeight : scroll;
     if (session.caption?.anchor === "inspector") inspector.classList.add("spotlight");
   }
 

@@ -241,6 +241,7 @@ const dict = {
     "gate.approved": "gate: approved by you",
     "gate.deny": "gate: denied",
 
+    "help.about": "About: {topic}",
     "inspect.loop": "Agent loop",
     "inspect.stage.model": "Model",
     "inspect.stage.gate": "Gate",
@@ -359,7 +360,6 @@ const dict = {
     "inspect.tab.task": "Task",
     "inspect.cache": "Cache hits",
     "inspect.cache.tip": "Share of input tokens the provider served from its prompt cache (cheaper and faster).",
-    "review.liveOnly": "Review and undo work in a live session.",
     "review.verify": "Last verification",
     "review.off": "Checkpoints are off for this project, so there is nothing to review or undo here.",
     "review.changes": "Changes",
@@ -682,6 +682,7 @@ const dict = {
     "gate.approved": "权限门：你已批准",
     "gate.deny": "权限门：拒绝",
 
+    "help.about": "说明：{topic}",
     "inspect.loop": "Agent 循环",
     "inspect.stage.model": "模型",
     "inspect.stage.gate": "权限门",
@@ -798,7 +799,6 @@ const dict = {
     "inspect.tab.task": "任务",
     "inspect.cache": "缓存命中",
     "inspect.cache.tip": "输入 token 中由服务商提示词缓存提供的比例（更便宜、更快）。",
-    "review.liveOnly": "审阅和撤销只在实时会话中可用。",
     "review.verify": "最近一次验证",
     "review.off": "这个项目没有开启检查点，因此无法审阅或撤销。",
     "review.changes": "改动",
