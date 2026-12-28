@@ -363,7 +363,7 @@ export function mountInspector(host) {
     tabs.forEach((tab, i) => tab.setAttribute("aria-pressed", String(available[i] === example)));
     title.replaceChildren(h("p", { class: "ri-path" },
       icon("branch"), h("span", {}, session.server.live ? text("recorded") : "demo/traces"), h("code", {}, id + ".jsonl")),
-      h("h1", {}, text(`${key}.title`)), h("p", {}, text(`${key}.desc`)));
+      h("h2", {}, text(`${key}.title`)), h("p", {}, text(`${key}.desc`)));
     if (!cache.has(id)) {
       content.replaceChildren(h("div", { class: "ri-placeholder", role: "status" }, t("common.loading")));
       try {

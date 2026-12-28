@@ -2,18 +2,9 @@
    highlighter with the console. Size it against the available workspace. */
 .page.home {
   container-type: inline-size;
-  width: min(92%, 1240px); max-width: none; gap: 44px;
-  padding: clamp(22px, 3.8vh, 42px) 0 72px;
+  width: min(92%, 1240px); max-width: none; gap: 40px;
+  padding: 32px 0 72px;
 }
-.overview { display: flex; flex-direction: column; gap: 14px; }
-.overview .hero h2 { font-size: clamp(21px, 2vw, 27px); line-height: 1.3; letter-spacing: -.025em; max-width: 38ch; }
-@container (min-width: 920px) {
-  .overview .hero { display: grid; grid-template-columns: minmax(0, 2fr) auto; gap: 6px 8%; }
-  .overview .hero h2, .overview .hero .hero-lead { grid-column: 1; }
-  .overview .hero .hero-actions { grid-area: 1/2/3/3; align-items: center; margin: 0; }
-  .overview .hero .hero-lead { margin: 0; font-size: 14px; }
-}
-.overview .hero-lead { max-width: 85ch; }
 .ri { --row-height: 68px; --bar-height: 48px; --panel-pad: 22px; }
 .ri svg {
   flex: none; width: 17px; height: 17px; stroke: currentColor; fill: none;
@@ -26,15 +17,14 @@
 .ri-intro, .ri-heading, .ri-meta, .ri-terminal, .ri-result, .ri-footer, .ri-row {
   display: flex; justify-content: space-between; align-items: center; gap: 10px;
 }
-.ri-intro { margin-bottom: 26px; align-items: flex-end; gap: 22px; }
-.ri-path { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; color: var(--muted); font-size: 12px; }
+.ri-intro { margin-bottom: 14px; align-items: flex-end; gap: 22px; }
+.ri-path { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; color: var(--muted); font-size: 12px; }
 .ri-path svg { width: 15px; height: 15px; color: var(--brand); }
 .ri-path code { border: none; background: none; padding: 0; font: 12px var(--mono); color: inherit; }
 .ri-path code::before { content: "/"; color: var(--muted); margin-right: 9px; }
-.ri-path span { font: 11.5px var(--mono); }
-.ri-title h1 { font-size: clamp(30px, 2.6vw, 38px); line-height: 1.18; font-weight: 590; letter-spacing: -.042em; }
-.ri-title p:last-child { margin-top: 9px; color: var(--text-2); font-size: 14px; }
-:lang(zh) .ri-title h1 { letter-spacing: -.022em; font-weight: 610; }
+.ri-path span { font: 12px var(--mono); }
+.ri-title h2 { font-size: 18px; line-height: 1.4; letter-spacing: -.012em; }
+.ri-title p:last-child { margin-top: 2px; color: var(--text-2); }
 .ri-tabs { flex: none; display: flex; gap: 23px; border-bottom: 1px solid var(--border-strong); }
 .ri .ri-tabs button {
   color: var(--text-2); display: flex; align-items: center; justify-content: center; gap: 7px;
@@ -246,11 +236,9 @@
 }
 
 @media (max-height: 805px) {
-  .page.home { padding-top: 24px; }
+  .page.home { padding-top: 24px; gap: 28px; }
   .ri { --row-height: 60px; --bar-height: 46px; }
-  .ri-title h1 { font-size: 32px; }
   .ri-example { padding-block: 10px 12px; gap: 10px; }
-  .ri-intro { margin-bottom: 18px; }
   .ri-code { padding-block: 12px; line-height: 1.87; }
   .ri-player { padding-block: 10px; }
   .ri-logs { padding-block: 14px; }
@@ -259,24 +247,19 @@
 }
 @media (max-width: 1100px) { .page.home { width: 94%; } }
 @container (max-width: 990px) {
-  .ri-intro { align-items: flex-start; flex-direction: column; margin-bottom: 18px; gap: 14px; }
+  .ri-intro { align-items: flex-start; flex-direction: column; gap: 14px; }
   .ri { --panel-pad: 16px; }
   .ri .ri-step { gap: 8px; }
   .ri-main { grid-template-columns: 270px minmax(0, 1fr); }
   .ri-line > span { width: 38px; padding-right: 12px; }
   .ri-terminal { font-size: 12px; padding: 12px 16px; }
-  .home .cards-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .home .loop-card { grid-template-columns: minmax(0, 1fr); justify-items: center; }
 }
 @container (max-width: 760px) {
   .ri { --bar-height: 42px; --panel-pad: 12px; }
   .ri .ri-step[aria-pressed="true"] { box-shadow: inset 0 -2px var(--brand); }
-  .ri-code.compact { padding-block: 11px; font-size: clamp(11px, 3.2cqw, 13px); }
-  .ri-intro { gap: 13px; margin-bottom: 14px; }
-  .ri-title h1 { font-size: clamp(25px, 7.5cqw, 31px); }
-  .ri-title p:last-child { font-size: 13px; line-height: 1.5; margin-top: 7px; }
-  .ri-path { font-size: 11px; margin-bottom: 7px; }
-  .ri-path code { font-size: 10px; }
+  .ri-code.compact { padding-block: 11px; font-size: clamp(12px, 3.2cqw, 13px); }
+  .ri-intro { gap: 12px; }
+  .ri-title p:last-child { font-size: 13px; line-height: 1.5; }
   .ri-clock { display: none; }
   .ri-tabs { width: 100%; gap: 1px; }
   .ri .ri-tabs button { flex: 1; padding: 7px 4px; font-size: 12px; }
@@ -309,7 +292,6 @@
   .ri-footer > div, .ri-footer a.ri-link { gap: 4px; }
   .ri-events summary { padding-inline: 12px; }
   .ri-events small { display: block; padding-left: 18px; }
-  .home .cards-3 { grid-template-columns: 1fr; }
 }
 @container (max-width: 340px) {
   .ri .ri-tabs button { padding-inline: 1px; gap: 3px; }

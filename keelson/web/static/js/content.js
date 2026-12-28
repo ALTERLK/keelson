@@ -1,6 +1,7 @@
 // Long-form explanatory text, in both languages: the overview page, the
 // concept pop-overs and the guided-tour captions. Kept apart from i18n.js
 // (short interface labels) because this is prose, edited as prose.
+// Overview texts may contain `code spans`.
 
 import { getLang } from "./i18n.js";
 
@@ -12,198 +13,138 @@ export function pick(entry) {
 
 // ─── Overview page ──────────────────────────────────────────
 
-export const hero = {
-  title: {
-    en: "A coding agent with a record of every change",
-    zh: "从代码改动到独立验证，逐步查看执行过程",
-  },
-  lead: {
-    en: "The model proposes edits. Keelson checks permissions, runs the tools and records their output. Review the diff and independent test results, then decide which file changes to keep.",
-    zh: "模型提出修改方案，Keelson 负责检查权限、调用工具并记录输出。你可以对照代码差异和独立测试结果，决定保留或撤销哪些文件改动。",
-  },
-  primary: { en: "Watch a guided replay", zh: "看一次带讲解的回放" },
-  secondaryLive: { en: "Open the console", zh: "打开控制台" },
-  secondaryStatic: { en: "Run it yourself", zh: "在自己电脑上运行" },
+export const intro = {
+  en: "Keelson is a coding agent with a Windows desktop app and a command line for Windows, Linux and macOS.",
+  zh: "Keelson 是一个编码助手，有 Windows 桌面版，也有能在 Windows、Linux 和 macOS 上使用的命令行版。",
 };
-
-export const problems = [
-  {
-    title: { en: "Preferences become skills", zh: "将长期偏好转化为技能" },
-    body: {
-      en: "Tell it once — “from now on, explain code as bullet points” — and that becomes a skill it applies next time. A skill only changes if the new version is no worse than the old one.",
-      zh: "说一次就够——“以后解释代码都用要点列表”——它会沉淀成一条技能，下次自动套用。技能只有在新版本不比旧版本差时才会更新。",
-    },
-  },
-  {
-    title: { en: "Independent test results", zh: "独立验证测试结果" },
-    body: {
-      en: "After a turn that changed code, Keelson runs the project's tests itself and shows a badge: verified, checks fail, or not verified. \"Tests pass\" without a passing run is flagged.",
-      zh: "改过代码的一轮，Keelson 自己跑项目的测试，结论前挂上徽章：已验证、未通过、或未验证。模型说“测试通过”却没有对应的成功运行，会被标出来。",
-    },
-  },
-  {
-    title: { en: "Deletion safeguards", zh: "删除操作保护" },
-    body: {
-      en: "Deleting from the shell is refused; delete_files moves things to the Recycle Bin. The home folder, drive roots and disk-erasing commands are refused in every mode.",
-      zh: "shell 里的删除命令一律拒绝，删除只能经 delete_files 进回收站。删主目录、盘符根，或者擦盘，在任何模式下都拒绝。",
-    },
-  },
-  {
-    title: { en: "Rules survive context compression", zh: "压缩上下文后保留原始规则" },
-    body: {
-      en: "Your rules are kept word for word in a task ledger outside the conversation, with the goal and the plan, and go back in unchanged after the context is folded.",
-      zh: "你说过的规则按原话存进任务账本，连同目标和计划，放在对话之外；上下文折叠后原样放回。",
-    },
-  },
-  {
-    title: { en: "Undo file changes from the shell", zh: "撤销命令行产生的文件改动" },
-    body: {
-      en: "Each turn starts with a snapshot of the project. /undo puts back everything the turn changed, including files that commands created, changed or deleted.",
-      zh: "每一轮开始前给项目拍快照。/undo 还原这一轮的全部改动，包括命令新建、修改、删除的文件。",
-    },
-  },
-  {
-    title: { en: "Review edits outside the task", zh: "审阅超出任务范围的修改" },
-    body: {
-      en: "Files you @-mention and files the model declares make up the scope. Changing anything else asks you first, and the review marks it.",
-      zh: "你 @ 的文件加上模型声明的文件构成范围。改范围外的文件要先问你，审阅时也会单独标出。",
-    },
-  },
-];
-
-// The five stages of one turn through the loop; shown on the interactive diagram.
-export const stages = [
-  {
-    id: "model",
-    name: { en: "Model", zh: "模型" },
-    plain: {
-      en: "The model reads the conversation and either answers or asks for a tool. It cannot touch anything itself.",
-      zh: "模型读完对话后，要么直接回答，要么请求使用某个工具。它自己碰不到任何东西。",
-    },
-    detail: {
-      en: "Keelson speaks both the OpenAI and the Anthropic protocol (DeepSeek is the default), keeps the prompt prefix stable so the provider's cache hits, retries transient errors with backoff, and stops at a turn or cost cap.",
-      zh: "Keelson 同时支持 OpenAI 和 Anthropic 两种协议（默认 DeepSeek），保持提示词前缀不变让服务商的缓存命中，对瞬时错误做退避重试，到达轮次或成本上限时停止。",
-    },
-    code: "keelson/agent.py · _chat_openai / _chat_anthropic",
-  },
-  {
-    id: "gate",
-    name: { en: "Permission gate", zh: "权限门" },
-    plain: {
-      en: "Before a tool runs, the gate decides: allow, ask you, or refuse.",
-      zh: "工具执行之前，权限门先做决定：放行、问你、还是拒绝。",
-    },
-    detail: {
-      en: "It decides by what undo can reverse. Edits and ordinary commands inside the project run without asking, because /undo covers them. Installing packages, the network, git push and writing outside the project ask, with the reason. Deleting the home folder or erasing a disk is refused in every mode.",
-      zh: "按能不能撤销来决定：项目里的编辑和普通命令能被 /undo 撤回，直接放行；装包、联网、git push、写项目外撤不回，停下来问你，并写明原因；删主目录、擦盘这类在任何模式下都拒绝。",
-    },
-    code: "keelson/tools.py · check_permission · keelson/safety.py",
-  },
-  {
-    id: "tool",
-    name: { en: "Tool", zh: "工具执行" },
-    plain: {
-      en: "The runtime — not the model — reads the file or runs the command.",
-      zh: "由运行时（而不是模型）去读文件、跑命令。",
-    },
-    detail: {
-      en: "The project was snapshotted when the turn began, in a separate git repository, so whatever a command changes can be undone. Shell commands stream their output and are killed with their whole process tree on timeout or Stop.",
-      zh: "这一轮开始时已经给项目拍了快照（独立的 git 仓库），所以命令改了什么都能撤回。shell 命令边跑边显示输出；超时或点“停止”时，连同整个进程树一起杀掉。",
-    },
-    code: "keelson/tools.py · run_shell_async · keelson/checkpoints.py",
-  },
-  {
-    id: "result",
-    name: { en: "Result", zh: "结果回写" },
-    plain: {
-      en: "What the tool returned — including errors and denials — goes back to the model, which decides the next step.",
-      zh: "工具返回了什么——包括报错和被拒绝——都原样告诉模型，由它决定下一步。",
-    },
-    detail: {
-      en: "When the model says it is done and code changed, Keelson runs the project's checks itself and hands failures back with the real output. The loop guard stops a tool called again and again with results that no longer change.",
-      zh: "模型说做完了、而代码改过时，Keelson 自己跑项目的检查，失败就把真实输出交还模型继续修。循环保护盯着这一步：同一个工具一再被调用而结果不再变化，就会被叫停。",
-    },
-    code: "keelson/verify.py · keelson/agent.py · _loop_guard_check",
-  },
-  {
-    id: "fold",
-    name: { en: "Fold", zh: "上下文折叠" },
-    plain: {
-      en: "When the conversation gets too long for the model, older history is condensed so the task can continue.",
-      zh: "对话长到模型装不下时，较早的历史会被压缩，让任务可以继续。",
-    },
-    detail: {
-      en: "Older history is rewritten into structured notes. The task ledger is not summarised: the goal, your rules word for word, the plan and the files changed go back in exactly as they were.",
-      zh: "较早的历史被改写成结构化笔记；任务账本不交给模型总结：目标、你的规则原话、计划和改过的文件原样放回。",
-    },
-    code: "keelson/agent.py · _run_compression_pipeline · keelson/ledger.py",
-  },
-];
-
-export const steps = [
-  {
-    title: { en: "Watch it work", zh: "先看它怎么工作" },
-    body: {
-      en: "The guided replay plays a real recorded run and stops to explain each step. No setup, no API key.",
-      zh: "带讲解的回放会播放一次真实录制的运行，并在每个关键步骤停下来解释。不需要任何配置，也不需要 API Key。",
-    },
-  },
-  {
-    title: { en: "Install and connect a model", zh: "装上，接上模型" },
-    body: {
-      en: "On Windows, download Keelson.exe from Releases: a first-run wizard takes the key and the project folder. Elsewhere, pip install it and run keelson init. keelson doctor tells you if anything is off.",
-      zh: "Windows 上从 Releases 下载 Keelson.exe，首次运行的向导会带你填 Key、选项目文件夹。其他系统用 pip 安装后运行 keelson init。哪里不对，keelson doctor 会告诉你。",
-    },
-  },
-  {
-    title: { en: "Give it a task, then review", zh: "派个任务，再审阅" },
-    body: {
-      en: "Type what you want done in the project folder. When the turn ends, the Review tab shows each file's diff and the verification badge; Undo puts it all back.",
-      zh: "输入你想在项目文件夹里完成的事。一轮结束后，“审阅”页列出每个文件的 diff 和验证徽章；不满意就点“撤销”。",
-    },
-  },
-];
 
 export const features = [
   {
     name: { en: "Undo", zh: "撤销" },
-    what: { en: "Put back everything a turn changed, shell commands included.", zh: "还原一轮的全部改动，包括 shell 命令造成的。" },
-    how: { en: "Console: Review → Undo, or Put back for one file. Terminal: /undo, /rewind N, /revert FILE.", zh: "控制台：审阅 → 撤销，或单个文件“放回”。终端：/undo、/rewind N、/revert 文件。" },
+    what: {
+      en: "Restores the project files a turn changed, including files that shell commands created, changed or deleted. Files ignored by `.gitignore` are not covered.",
+      zh: "还原一轮对项目文件的改动，包括 shell 命令新建、修改和删除的文件。`.gitignore` 忽略的文件不在其中。",
+    },
+    how: {
+      en: "Console: Review, then Undo, or Put back for one file. Terminal: `/undo`, `/rewind N`, `/revert FILE`.",
+      zh: "控制台：审阅 → 撤销，或对单个文件点“还原”。终端：`/undo`、`/rewind N`、`/revert 文件`。",
+    },
   },
   {
-    name: { en: "Verified completion", zh: "完工验证" },
-    what: { en: "The badge on each turn comes from checks Keelson ran, not from the model's word.", zh: "每轮的徽章来自 Keelson 真实运行的检查，而不是模型怎么说。" },
-    how: { en: "Automatic. Write the checks in KEELSON.md's Verify section, or /verify init.", zh: "自动进行。检查命令写在 KEELSON.md 的 Verify 一节，或用 /verify init 生成。" },
+    name: { en: "Verification", zh: "完工验证" },
+    what: {
+      en: "After a turn that changed code, Keelson runs the project's checks itself and marks the answer as verified, checks fail or not verified. A claim that tests pass is flagged when no passing run backs it.",
+      zh: "改过代码的一轮结束后，Keelson 自己运行项目的检查，并在回答上标出：已验证、未通过或未验证。模型说“测试通过”却没有对应的成功记录时，会被标出来。",
+    },
+    how: {
+      en: "Automatic. The commands are in the Verify section of `KEELSON.md`; `/verify init` writes it.",
+      zh: "自动进行。检查命令写在 `KEELSON.md` 的 Verify 一节，也可以用 `/verify init` 生成。",
+    },
+  },
+  {
+    name: { en: "Deletes", zh: "删除" },
+    what: {
+      en: "Deleting from the shell is refused; the agent's `delete_files` tool moves files to the Recycle Bin. Deleting the home folder or a drive root and erasing a disk are refused in every mode.",
+      zh: "shell 里的删除命令一律拒绝，Agent 只能用 `delete_files` 把文件移到回收站。删主目录、删盘符根目录和擦盘在任何模式下都拒绝。",
+    },
+    how: { en: "Automatic. `/undo` or the Recycle Bin brings a file back.", zh: "自动进行。用 `/undo` 或回收站找回文件。" },
+  },
+  {
+    name: { en: "Scope", zh: "范围" },
+    what: {
+      en: "The files you @-mention and the files the model declares are the scope of a request. Before changing any other file the agent has to ask.",
+      zh: "你用 @ 提到的文件和模型声明的文件构成一次请求的范围。要改范围外的文件，Agent 必须先问你。",
+    },
+    how: { en: "Automatic. Review marks files outside the scope.", zh: "自动进行。审阅时会标出范围外的文件。" },
   },
   {
     name: { en: "Task ledger", zh: "任务账本" },
-    what: { en: "Goal, your rules word for word, plan and files changed; survives a fold and --resume.", zh: "目标、你的规则原话、计划、改过的文件；折叠和 --resume 之后都还在。" },
-    how: { en: "Console: the Task tab. Terminal: /task.", zh: "控制台：“任务”页。终端：/task。" },
+    what: {
+      en: "Keeps the goal, your rules word for word, the plan and the changed files outside the conversation, so they survive a context fold and `--resume`.",
+      zh: "把目标、你的规则原话、计划和改过的文件保存在对话之外，上下文折叠和 `--resume` 之后都还在。",
+    },
+    how: { en: "Console: the Task tab. Terminal: `/task`.", zh: "控制台：“任务”页。终端：`/task`。" },
   },
   {
     name: { en: "Permission modes", zh: "权限模式" },
-    what: { en: "How much the agent may do without asking.", zh: "Agent 可以不问你就做多少事。" },
-    how: { en: "Console: the Permissions menu. Terminal: Shift+Tab, or --plan, --accept-edits, --dont-ask, --yolo.", zh: "控制台：输入框下方的“权限模式”。终端：Shift+Tab，或 --plan、--accept-edits、--dont-ask、--yolo。" },
+    what: { en: "Set how much the agent may do without asking.", zh: "决定 Agent 不问你就能做多少事。" },
+    how: {
+      en: "Console: the Permissions menu. Terminal: Shift+Tab, or `--plan`, `--accept-edits`, `--dont-ask`, `--yolo`.",
+      zh: "控制台：输入框下方的“权限模式”。终端：Shift+Tab，或 `--plan`、`--accept-edits`、`--dont-ask`、`--yolo`。",
+    },
   },
   {
     name: { en: "Plan mode", zh: "计划模式" },
-    what: { en: "Read-only analysis first; you approve the plan before anything changes.", zh: "先只读分析并写出计划，你批准之后才开始改动。" },
-    how: { en: "Choose Plan in the Permissions menu, keelson --plan \"…\", or Shift+Tab in the terminal.", zh: "在“权限模式”里选“计划”，或 keelson --plan \"…\"，或在终端里按 Shift+Tab。" },
+    what: { en: "The agent only reads and writes a plan. Nothing changes until you approve it.", zh: "Agent 只读取内容并写出计划，你批准之后才开始改动。" },
+    how: {
+      en: "Console: Plan in the Permissions menu. Terminal: Shift+Tab, or `keelson --plan \"...\"`.",
+      zh: "控制台：在“权限模式”里选“计划”。终端：Shift+Tab，或 `keelson --plan \"...\"`。",
+    },
   },
   {
-    name: { en: "Skills and skill evolution", zh: "技能与自进化" },
-    what: { en: "Your lasting feedback becomes a skill; changes must pass a no-worse-than-before check.", zh: "你给出的长期反馈会变成技能；改动必须通过“不比以前差”的检查。" },
-    how: { en: "Say “from now on, …”. The Skill evolution page shows a change that was accepted and one that was blocked.", zh: "说一句“以后都……”。“技能进化”页面展示了一次被采纳和一次被拦下的改动。" },
+    name: { en: "Skills", zh: "技能" },
+    what: {
+      en: "Lasting feedback becomes a skill that later tasks can use. A new version replaces the old one only if it does no worse on the skill's recorded examples.",
+      zh: "长期有效的反馈会变成技能，供以后的任务使用。新版本在该技能的历史样本上不比旧版本差，才会替换旧版本。",
+    },
+    how: {
+      en: "Say \"from now on, ...\". The Skill evolution page shows one change that was accepted and one that was blocked.",
+      zh: "说一句“以后都……”。“技能进化”页面有一次被采纳和一次被拦下的改动。",
+    },
+  },
+  {
+    name: { en: "Sessions and replay", zh: "会话与回放" },
+    what: { en: "Several conversations can run side by side. Every run is recorded and can be replayed step by step.", zh: "可以同时进行多个对话。每次运行都会录成事件日志，可以逐步回放。" },
+    how: { en: "Console: the session list and the Traces page. Terminal: `keelson --resume`.", zh: "控制台：会话列表和“运行轨迹”页。终端：`keelson --resume`。" },
   },
   {
     name: { en: "Desktop app", zh: "桌面版" },
-    what: { en: "This console in its own window, with a first-run wizard and recent projects.", zh: "这个控制台装在独立窗口里，带首次运行向导和最近项目列表。" },
-    how: { en: "Windows: Keelson.exe from Releases. From a checkout: keelson desktop.", zh: "Windows：从 Releases 下载 Keelson.exe。源码运行：keelson desktop。" },
+    what: { en: "The console in its own window, with a first-run wizard and a list of recent projects.", zh: "装在独立窗口里的控制台，带首次运行向导和最近项目列表。" },
+    how: { en: "Windows: `Keelson.exe` in the release zip. From a checkout: `keelson desktop`.", zh: "Windows：发布压缩包里的 `Keelson.exe`。源码运行：`keelson desktop`。" },
+  },
+];
+
+// The five stages of one turn through the loop.
+export const stages = [
+  {
+    name: { en: "Model", zh: "模型" },
+    what: {
+      en: "The model reads the conversation, then answers or asks for a tool. Keelson speaks the OpenAI and the Anthropic protocol (DeepSeek is the default), keeps the prompt prefix stable so that the provider's cache hits, retries transient errors with backoff, and stops at a turn or cost limit.",
+      zh: "模型读完对话后，要么直接回答，要么请求使用某个工具。Keelson 同时支持 OpenAI 和 Anthropic 两种协议（默认 DeepSeek），保持提示词前缀不变让服务商的缓存命中，对瞬时错误做退避重试，到达轮次或成本上限时停止。",
+    },
+    code: ["keelson/agent.py"],
   },
   {
-    name: { en: "Sessions, traces and replay", zh: "会话、轨迹与回放" },
-    what: { en: "Several conversations side by side; every run is recorded and can be replayed step by step.", zh: "多个对话并行；每次运行都录成事件日志，可以逐步回放。" },
-    how: { en: "The session list on the left and the Traces page. Terminal: keelson --resume.", zh: "左侧的会话列表和“运行轨迹”页。终端：keelson --resume。" },
+    name: { en: "Permission gate", zh: "权限门" },
+    what: {
+      en: "Before a tool runs, the gate allows it, asks you or refuses it, depending on what `/undo` can reverse. Edits and ordinary commands inside the project run without asking. Installing packages, network access, `git push` and writing outside the project ask first and say why. Deleting the home folder or erasing a disk is refused in every mode.",
+      zh: "工具执行之前，权限门按能不能撤销决定放行、询问还是拒绝。项目里的编辑和普通命令直接放行；装包、联网、`git push` 和写项目外的文件先问你，并写明原因；删主目录、擦盘在任何模式下都拒绝。",
+    },
+    code: ["keelson/tools.py", "keelson/safety.py"],
+  },
+  {
+    name: { en: "Tool", zh: "工具执行" },
+    what: {
+      en: "The runtime reads the file or runs the command. The project was snapshotted in a separate Git repository when the turn began, so changes a command makes to project files can be undone. Commands print their output live and are killed with their whole process tree on timeout or Stop.",
+      zh: "运行时读取文件或执行命令。这一轮开始时已经在独立的 Git 仓库里给项目拍了快照，所以命令对项目文件的改动可以撤销。命令边跑边显示输出；超时或点“停止”时，连同整个进程树一起结束。",
+    },
+    code: ["keelson/tools.py", "keelson/checkpoints.py"],
+  },
+  {
+    name: { en: "Result", zh: "结果回写" },
+    what: {
+      en: "The tool's output goes back to the model, errors and refusals included, and the model decides the next step. If code changed and the checks fail at the end of the turn, their output goes back as well. The loop guard stops a tool that is called again and again with the same result.",
+      zh: "工具的输出原样交还模型，包括报错和被拒绝，由模型决定下一步。如果代码改过而轮末的检查没有通过，检查的输出也会交还模型。同一个工具一再被调用而结果不再变化时，循环保护会叫停它。",
+    },
+    code: ["keelson/agent.py", "keelson/verify.py"],
+  },
+  {
+    name: { en: "Fold", zh: "上下文折叠" },
+    what: {
+      en: "When the conversation gets too long for the model, older history is rewritten into structured notes so that the task can continue. The task ledger is not summarised: it goes back in word for word.",
+      zh: "对话长到模型装不下时，较早的历史会改写成结构化笔记，让任务可以继续。任务账本不参与总结，按原文放回。",
+    },
+    code: ["keelson/agent.py", "keelson/ledger.py"],
   },
 ];
 
@@ -211,36 +152,36 @@ export const features = [
 
 export const help = {
   loop: {
-    en: "One turn is a loop: the model asks for a tool, the gate checks it, the runtime runs it, the result goes back to the model, and so on until the model answers. The highlighted dot is the step happening now.",
+    en: "One turn is a loop: the model asks for a tool, the gate checks it, the runtime runs it and the result goes back to the model, until the model answers. The highlighted dot is the current step.",
     zh: "一轮对话是一个循环：模型请求工具 → 权限门检查 → 运行时执行 → 结果回给模型，如此往复直到模型作答。亮起的圆点是当前正在进行的步骤。",
   },
   session: {
-    en: "Tokens are the units a model reads and writes; cost is estimated from them. The context window is how much the model can hold at once — when it fills up, older history gets folded. Cache hits are input the provider had already seen, billed at a fraction of the price.",
-    zh: "Token 是模型读写的计量单位，成本据此估算。上下文窗口是模型一次能装下的量——快满时，较早的历史会被折叠。缓存命中是服务商已经见过的输入，只按一小部分价格计费。",
+    en: "Tokens are the units a model reads and writes; the cost is estimated from them. The context window is how much the model can hold at once. When it fills up, older history is folded. Cache hits are input the provider has already seen; it bills them at a fraction of the price.",
+    zh: "Token 是模型读写的计量单位，成本据此估算。上下文窗口是模型一次能装下的量，快满时较早的历史会被折叠。缓存命中是服务商已经见过的输入，只按一小部分价格计费。",
   },
   gate: {
-    en: "Every tool call passes the permission gate first. Allowed: ran without asking (undo covers it). Asked you: stopped for your decision, because undo cannot reverse it. Denied: never ran, and the model was told why.",
-    zh: "每次工具调用都先过权限门。放行：没问你就执行了（撤销管得到）。询问用户：撤销管不到，停下来等你决定。拒绝：没有执行，并且把原因告诉了模型。",
+    en: "Every tool call passes the permission gate first. Allowed: it ran without asking, because undo covers it. Asked you: undo cannot reverse it, so it waited for your decision. Denied: it did not run, and the model was told why.",
+    zh: "每次工具调用都先过权限门。放行：没有问你就执行了，因为可以撤销。询问用户：撤销不了，停下来等你决定。拒绝：没有执行，并把原因告诉了模型。",
   },
   guards: {
-    en: "Loop guard: times a tool was stopped for repeating without new results. Context folds: times history was condensed. Tool errors: calls that failed — the model sees those failures as they are.",
-    zh: "循环保护：某个工具因反复调用且没有新结果而被叫停的次数。上下文折叠：历史被压缩的次数。工具报错：失败的调用数——这些失败会原样告诉模型。",
+    en: "Loop guard: how often a tool was stopped for repeating without new results. Context folds: how often history was condensed. Tool errors: calls that failed. The model sees each failure as it is.",
+    zh: "循环保护：某个工具因反复调用且没有新结果而被叫停的次数。上下文折叠：历史被压缩的次数。工具报错：失败的调用数，这些失败会原样告诉模型。",
   },
   perf: {
-    en: "Where this turn's time went. Model time is waiting for the model to respond; tool time is the runtime executing. Time spent waiting for your decision is shown separately and not counted against either.",
-    zh: "这一轮的时间花在了哪里。模型耗时是等模型回复；工具耗时是运行时在执行。等你做决定的时间单独列出，不算在两者头上。",
+    en: "Where this turn's time went. Model: waiting for the model's response. Tools: the runtime running them. Time spent waiting for your decision is listed separately.",
+    zh: "这一轮的时间花在了哪里。模型：等模型回复。工具：运行时在执行。等你做决定的时间单独列出。",
   },
   verify: {
-    en: "After a turn that changed code, Keelson runs the project's checks itself (KEELSON.md's Verify section, or the detected tests). The badge comes from those runs, not from what the model says.",
-    zh: "改过代码的一轮结束时，Keelson 自己运行项目的检查命令（KEELSON.md 的 Verify 一节，或识别出的测试）。徽章来自这些真实运行，而不是模型怎么说。",
+    en: "The badge shows the result of the project's checks after the last change: the commands in the Verify section of KEELSON.md, or the tests Keelson detected.",
+    zh: "徽章显示的是最后一次改动之后项目检查的结果。检查命令来自 KEELSON.md 的 Verify 一节，没有写就用 Keelson 识别出的测试。",
   },
   undo: {
-    en: "Every turn starts with a snapshot of the project, so undo puts back everything the turn changed — including what shell commands changed, created or deleted. Your project's own .git is never touched. A file changed again after the turn is listed instead of overwritten.",
-    zh: "每一轮开始前都会给项目拍快照，所以撤销能还原这一轮的全部改动——包括 shell 命令修改、新建、删除的文件。项目自己的 .git 不会被碰。如果某个文件在这一轮之后又被改过，会先列出来，不会直接覆盖。",
+    en: "Every turn starts with a snapshot of the project. Undo restores the project files the turn changed, including those changed, created or deleted by shell commands. Files ignored by .gitignore, node_modules, virtual environments and new files over 50 MB are not in the snapshot. The project's own .git is never touched. A file changed again after the turn is listed first and not simply overwritten.",
+    zh: "每一轮开始前都会给项目拍快照。撤销会还原这一轮对项目文件的改动，包括 shell 命令修改、新建、删除的文件。快照里没有 .gitignore 忽略的文件、node_modules、虚拟环境和超过 50 MB 的新文件。项目自己的 .git 不会被碰。如果某个文件在这一轮之后又被改过，会先列出来，不会直接覆盖。",
   },
   ledger: {
-    en: "Kept outside the conversation and saved every turn: the goal, your rules word for word, the plan, the files changed. When the context is folded it goes back in unchanged, so a long task does not forget what you said.",
-    zh: "保存在对话之外、每轮落盘：目标、你的规则（原话）、计划、改过的文件。上下文折叠后原样放回，所以长任务不会忘记你说过的话。",
+    en: "Kept outside the conversation and saved after every turn: the goal, your rules word for word, the plan and the files changed. When the context is folded, the ledger goes back in unchanged.",
+    zh: "保存在对话之外、每轮落盘：目标、你的规则（原话）、计划、改过的文件。上下文折叠后原样放回。",
   },
 };
 
@@ -248,63 +189,63 @@ export const help = {
 
 export const captions = {
   task: {
-    en: "A task arrives. From here on the model can only propose actions; whether each one runs is up to the runtime.",
-    zh: "任务来了。从这里开始，模型只能“提议”动作；每个动作能不能执行，由运行时说了算。",
+    en: "A task arrives. From here on the model proposes actions, and the runtime decides whether each one runs.",
+    zh: "任务来了。从这里开始，模型提出动作，每个动作能不能执行由运行时决定。",
   },
   gate_read: {
-    en: "The model asked to read. The permission gate checked the request and let it through without asking: reading changes nothing.",
-    zh: "模型请求读取内容。权限门检查后直接放行，没有问你——因为读取不会改变任何东西。",
+    en: "The model asked to read. The permission gate checked the request and let it through without asking, because reading changes nothing.",
+    zh: "模型请求读取内容。权限门检查后直接放行，没有问你，因为读取不会改变任何东西。",
   },
   gate_ask: {
-    en: "Undo cannot reverse this one, so the gate has stopped the loop and says why. Nothing runs until someone decides.",
-    zh: "这一步撤销管不到，所以权限门把循环停住了，并写明了原因。在有人做出决定之前，什么都不会执行。",
+    en: "Undo cannot reverse this action, so the gate has stopped the loop and says why. Nothing runs until someone decides.",
+    zh: "这一步撤销不了，所以权限门把循环停住了，并写明了原因。在有人做出决定之前，什么都不会执行。",
   },
   gate_user_deny: {
-    en: "Denied. The command never ran. The refusal is handed back to the model as the tool's result, so it knows what happened and can choose another way.",
-    zh: "已拒绝，命令没有执行。这个“被拒绝”会作为工具结果交还给模型，所以它知道发生了什么，可以换一种做法。",
+    en: "Denied. The command did not run. The model receives the refusal as the tool's result and can choose another way.",
+    zh: "已拒绝，命令没有执行。模型会收到“被拒绝”这个工具结果，可以换一种做法。",
   },
   gate_user_allow: {
-    en: "Approved once, for this call only. The next call like it asks again, unless you chose this session or this project.",
+    en: "Approved for this call only. The next call like it asks again, unless you chose this session or this project.",
     zh: "只批准了这一次。下次同样的操作还会再问，除非你选的是“本会话”或“本项目”。",
   },
   gate_auto_deny: {
-    en: "The gate refused this by itself: the current permission mode does not allow it, or it is on the list refused in every mode. The model is told why.",
-    zh: "权限门自己拒绝了这次调用：当前权限模式不允许，或者它属于任何模式下都拒绝的操作。原因会告诉模型。",
+    en: "The gate refused this call without asking: the current permission mode does not allow it, or it is refused in every mode. The model is told why.",
+    zh: "权限门直接拒绝了这次调用：当前权限模式不允许，或者它属于任何模式下都拒绝的操作。原因会告诉模型。",
   },
   tool_edit: {
-    en: "A file was changed. The runtime only lets the model edit a file it has read in this session, so it cannot overwrite something it never looked at.",
-    zh: "文件被修改了。运行时只允许模型修改它在本次会话里读过的文件，所以它不会覆盖自己没看过的内容。",
+    en: "A file was changed. The model may only edit a file it has read in this session, so it cannot overwrite something it has not looked at.",
+    zh: "文件被修改了。模型只能修改它在本次会话里读过的文件，所以不会覆盖自己没看过的内容。",
   },
   tool_delete: {
-    en: "Deleted, but only into the Recycle Bin: delete_files is the one way to delete, and /undo or the Recycle Bin brings the file back.",
-    zh: "删了，但只是进了回收站：delete_files 是唯一的删除方式，/undo 或回收站都能把文件找回来。",
+    en: "The file was moved to the Recycle Bin. delete_files is the only way to delete, and /undo or the Recycle Bin brings the file back.",
+    zh: "文件被移到了回收站。delete_files 是唯一的删除方式，用 /undo 或回收站都能把文件找回来。",
   },
   tool_shell_fail: {
-    en: "The command failed, and the model receives that failure as it is — exit code and output. Often a failing test is exactly the information it needs.",
-    zh: "命令失败了，模型收到的是原样的失败信息——退出码和输出。很多时候，一个失败的测试正是它需要的线索。",
+    en: "The command failed. The model receives the exit code and the output, and a failing test often shows it where to look.",
+    zh: "命令失败了。模型会收到退出码和输出；失败的测试往往正好说明该看哪里。",
   },
   tool_shell_ok: {
-    en: "The command ran and its output went back to the model. Whatever it changed in the project can be undone: the turn began with a snapshot.",
-    zh: "命令执行完毕，输出回给了模型。它在项目里改了什么都能撤回：这一轮开始时已经拍了快照。",
+    en: "The command ran and its output went back to the model. What it changed in the project can be undone, because the turn began with a snapshot.",
+    zh: "命令执行完毕，输出回给了模型。它对项目文件的改动可以撤销，因为这一轮开始时已经拍了快照。",
   },
   verify: {
-    en: "The model says it is done. Keelson does not take its word for it: it ran the project's checks itself, and the badge shows what really happened.",
-    zh: "模型说做完了。Keelson 不信口头说法：它自己跑了项目的检查，徽章显示的是真实结果。",
+    en: "The model says it is done. Keelson has now checked the result, and the badge shows what the checks returned.",
+    zh: "模型说做完了。Keelson 随后检查了结果，徽章显示检查返回了什么。",
   },
   undo: {
-    en: "Undo: every file the turn touched is back as it was, including the ones shell commands created or changed. /redo puts the turn back.",
-    zh: "撤销：这一轮碰过的文件全部恢复原样，包括 shell 命令新建或修改的。/redo 可以再放回来。",
+    en: "Undo: the project files this turn changed are back as they were, and the files it created are removed. /redo applies the turn again.",
+    zh: "撤销：这一轮改过的项目文件恢复原样，新建的文件被移除。/redo 可以把这一轮再放回来。",
   },
   skill_used: {
-    en: "A stored skill matched this task, so the agent loaded it. This is how an earlier preference carries over to new work.",
-    zh: "有一条已保存的技能匹配上了这个任务，于是被调用。之前说过的偏好，就是这样延续到新任务里的。",
+    en: "A stored skill matched this task, so the agent loaded it. An earlier preference carries over to new work this way.",
+    zh: "有一条已保存的技能匹配上了这个任务，于是被载入。之前说过的偏好就这样用到新任务里。",
   },
   skill_evolved: {
-    en: "In the background, the previous user message was recognised as a lasting rule and turned into a skill. It was taken from the user's words, not from the model judging itself.",
-    zh: "在后台，上一句用户输入被识别为一条长期规则，并沉淀成了技能。它取自用户的原话，而不是模型的自我评价。",
+    en: "In the background, the previous user message was recognised as a lasting rule and turned into a skill. The rule is taken from the user's own words.",
+    zh: "在后台，上一句用户输入被识别为一条长期规则，并变成了技能。规则取自用户的原话。",
   },
   context_fold: {
-    en: "The conversation was getting too long, so older history was condensed into structured notes, and the task ledger went back in unchanged.",
+    en: "The conversation was getting too long, so older history was condensed into structured notes. The task ledger went back in unchanged.",
     zh: "对话太长了，较早的历史被压缩成结构化笔记，任务账本原样放回。",
   },
   loop_guard: {
@@ -312,7 +253,7 @@ export const captions = {
     zh: "同一个工具被一再调用，结果却不再变化。循环保护跳过了这次调用，并让模型用已有信息作答。",
   },
   turn_end: {
-    en: "The turn is over. The panel on the right shows what it cost, the cache hit rate, and how many calls the gate allowed, asked about, or denied.",
-    zh: "这一轮结束了。右侧面板显示了这一轮的开销、缓存命中率，以及权限门放行、询问、拒绝各多少次。",
+    en: "The turn is over. The Overview tab shows what it cost, the cache hit rate, and how many calls the gate allowed, asked about or denied.",
+    zh: "这一轮结束了。“概览”标签页显示这一轮的开销、缓存命中率，以及权限门放行、询问、拒绝各多少次。",
   },
 };
