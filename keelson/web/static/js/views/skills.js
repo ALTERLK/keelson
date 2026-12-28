@@ -46,7 +46,7 @@ function stepBlock(step, index, english) {
 
 function lineageCard(lineage) {
   const rejected = lineage.outcome === "quarantine";
-  return h("section", { class: `card lineage ${rejected ? "rejected" : "admitted"}` },
+  return h("section", { class: "card" },
     h("div", { class: "lineage-head" },
       h("h2", {}, h("code", {}, lineage.skill)),
       h("span", { class: `chip ${rejected ? "bad" : "ok"}` }, t(`skills.outcome.${lineage.outcome}`))),

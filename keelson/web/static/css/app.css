@@ -456,8 +456,6 @@ a { color: var(--brand); }
 .checks .muted { overflow-wrap: anywhere; }
 
 /* case study */
-.case { border-left: 3px solid var(--ok); }
-.case.failed { border-left-color: var(--bad); }
 .case-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .case-head > div { min-width: 0; overflow-wrap: anywhere; }
 .case-project { font: 12px var(--mono); color: var(--text-2); margin-bottom: 3px; }
@@ -521,8 +519,6 @@ tbody tr:last-child td, tbody tr:last-child th { border-bottom: 0; }
 .share-bar { display: block; height: 100%; background: var(--series-1); }
 
 /* skill evolution */
-.lineage { border-top: 3px solid var(--ok); }
-.lineage.rejected { border-top-color: var(--bad); }
 .lineage-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .lineage-head h2 code { font-size: 15px; background: none; padding: 0; }
 .evo-round { border: 1px solid var(--border); border-radius: var(--radius-sm); }

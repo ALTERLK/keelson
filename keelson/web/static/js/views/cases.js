@@ -65,7 +65,7 @@ function roundsCard(study) {
 function caseCard(item, study) {
   const tests = item.fail_to_pass || { passed: 0, total: 0 };
   const regressions = (item.regressions || []).length;
-  return h("section", { class: `card case ${item.resolved ? "passed" : "failed"}` },
+  return h("section", { class: "card" },
     h("div", { class: "case-head" },
       h("div", {},
         h("div", { class: "case-project" }, `${item.project} #${item.issue}`),
