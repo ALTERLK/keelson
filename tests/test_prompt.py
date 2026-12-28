@@ -1,4 +1,4 @@
-"""The system prompt: its fixed part, and whether what it says about Keelson is true."""
+"""The prompts for the main agent and its sub-agents: what they say about Keelson has to be true."""
 
 from __future__ import annotations
 
@@ -6,7 +6,10 @@ import re
 import time
 from pathlib import Path
 
+import pytest
+
 from keelson import commands, memory, prompt
+from keelson.subagent import get_sub_agent_config
 from keelson.tools import tool_definitions
 
 FIXED = prompt.SYSTEM_PROMPT_TEMPLATE.split("{{")[0]
@@ -62,3 +65,10 @@ def test_a_memory_written_as_the_prompt_says_is_read_back(in_tmp_cwd):
 def test_only_a_memory_older_than_a_day_carries_a_warning():
     now, day = time.time() * 1000, 86_400_000
     assert [bool(memory.memory_freshness_warning(now - age * day)) for age in (0, 1.5, 3)] == [False, False, True]
+
+
+@pytest.mark.parametrize("agent_type", ["explore", "plan", "general"])
+def test_a_sub_agent_prompt_names_only_tools_the_sub_agent_has(agent_type, in_tmp_cwd):
+    config = get_sub_agent_config(agent_type)
+    named = _snake_case_names(config["system_prompt"])
+    assert named and named <= {tool["name"] for tool in config["tools"]}
