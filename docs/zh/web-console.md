@@ -123,6 +123,7 @@ data: {"seq": 42, "ts": 1731640000.1, "type": "tool_call", "data": {...}}
 `keelson/web/static/` 下是原生 HTML、CSS 和 ES 模块——没有框架、没有构建步骤、不依赖 CDN，因此离线可用，并且随 Python 包一起分发（字体也在内：Inter 和 JetBrains Mono，均为 SIL 开源字体许可）。
 
 - `store.js` —— `apply(state, event)`，唯一修改状态的地方。
+- `messages.js` —— 按事件里的字段，用界面语言写出验证和撤销的结果。
 - `stream.js` —— `LiveStream`（SSE）和 `ReplayPlayer`，输出同一种事件结构。
 - `session.js` —— 当前屏幕上是哪个会话或哪条录像；各视图调用的动作。
 - `views/console.js` —— 带 key 的渲染：每个对话条目保留自己的 DOM 节点，只有版本号变化时才重建，并且每帧只渲染一次。流式输出一段长回答时，重绘的是一条消息而不是整个对话。

@@ -192,6 +192,7 @@ build step, no CDN, so it works offline and ships inside the Python package
 (fonts included: Inter and JetBrains Mono, both under the SIL Open Font License).
 
 - `store.js` — `apply(state, event)`, the only place state changes.
+- `messages.js` — verification and undo lines in the interface's language, built from the event's fields.
 - `stream.js` — `LiveStream` (SSE) and `ReplayPlayer`, both emitting the same event shape.
 - `session.js` — which session or recording is on screen; the actions the views call.
 - `views/console.js` — keyed rendering: each conversation item keeps its DOM

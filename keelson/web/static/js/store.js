@@ -25,6 +25,7 @@ export function initialState() {
     info: null,         // the session's own description (model, permission mode, ...)
     plan: [],           // the task ledger's plan: [{step, status}]
     planRequest: null,  // {request_id, plan} while plan mode waits for approval
+    checking: [],       // checks Keelson has started since the agent's last tool call
     lastVerify: null,   // the last end-of-turn verification
     reviewRev: 0,       // bumps when files may have changed (turn end, undo): the review tab refetches
     nextId: 1,
@@ -98,6 +99,7 @@ const handlers = {
       live: "", result: "", chars: 0, done: false,
     });
     if (data.id) state.calls.set(data.id, item);
+    state.checking = [];
     state.counts.toolCalls++;
     state.stage = "gate";
     note(state, event, `${data.name} ${data.summary || ""}`.trim());
@@ -162,7 +164,7 @@ const handlers = {
   scope(state, event) {
     const { data } = event;
     closeAssistant(state);
-    const reason = data.reason ? ` — ${data.reason}` : "";
+    const reason = data.reason ? ` (${data.reason})` : "";
     push(state, { kind: "marker", tone: "info", key: "scope", text: `scope: ${(data.paths || []).join(", ")}${reason}` });
     note(state, event, "scope declared", "info");
   },
@@ -219,12 +221,17 @@ const handlers = {
 
   verify(state, event) {
     const { data } = event;
+    if (data.phase === "running") state.checking = data.commands || [];
     if (data.phase !== "done") return;
     closeAssistant(state);
+    const runs = data.runs || [];
     // A badge of its own (console.js draws it): the verdict comes from what ran, not from the model's words.
     state.lastVerify = {
       status: data.status, detail: data.detail || "", weakened: data.weakened || [], unproven: data.unproven || [],
       out_of_scope: data.out_of_scope || [], warnings: data.warnings || [], changed: data.changed || [],
+      runs: runs.map((run) => ({ ...run, by: state.checking.includes(run.command) ? "keelson" : "agent" })),
+      // Why nothing ran. Recordings made before the field existed only say where the commands came from.
+      reason: data.reason || (runs.length ? "" : data.source === "none" ? "no_checks" : "docs_only"),
     };
     push(state, { kind: "verify", ...state.lastVerify });
     const head = { passed: "verified", failed: "checks fail", unverified: "not verified" }[data.status] || data.status;
@@ -239,8 +246,10 @@ const handlers = {
   undo(state, event) {
     const { data } = event;
     closeAssistant(state);
-    const files = [...(data.restored || []), ...(data.removed || [])];
-    push(state, { kind: "undo", ok: !!data.ok, verb: data.verb, message: data.message || "", files, conflicts: data.conflicts || [] });
+    push(state, {
+      kind: "undo", ok: !!data.ok, verb: data.verb, message: data.message || "",
+      restored: data.restored || [], removed: data.removed || [], conflicts: data.conflicts || [],
+    });
     state.reviewRev++;
     note(state, event, `${data.verb}: ${data.ok ? "done" : "refused"}`, data.ok ? "info" : "warn");
   },

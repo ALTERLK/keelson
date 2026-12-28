@@ -2,11 +2,12 @@
 
 import { ask } from "../ask.js";
 import { captions, help, pick } from "../content.js";
-import { clear, fmtCount, fmtDuration, h } from "../dom.js";
+import { clear, fmtCount, fmtDuration, h, rich } from "../dom.js";
 import { highlight } from "../highlight.js";
-import { t } from "../i18n.js";
+import { quoted, t } from "../i18n.js";
 import { renderMarkdown } from "../markdown.js";
-import { requestOf, titleOf } from "../recordings.js";
+import { undoDetail, verifyDetail } from "../messages.js";
+import { answerOf, reasonOf, requestOf, titleOf } from "../recordings.js";
 import {
   actions, continueTour, ensureSomethingToShow, exitReplay, loadReplay, newSession, restartReplay,
   session, setGuided, subscribe, takeDraft,
@@ -100,7 +101,7 @@ export function mount(root) {
         return h("div", { class: "msg user" }, h("div", { class: "bubble" }, item.text, translation(item)));
       case "assistant": {
         const el = h("div", { class: "msg assistant" + (item.open ? " streaming" : "") },
-          h("div", { class: "prose", html: renderMarkdown(item.text) }));
+          h("div", { class: "prose", html: renderMarkdown(item.text) }), translation(item));
         for (const block of el.querySelectorAll("pre[data-lang] code")) {
           block.innerHTML = highlight(block.textContent, block.parentElement.dataset.lang);
         }
@@ -114,8 +115,9 @@ export function mount(root) {
         return verifyBadge(item);
       case "undo":
         return h("div", { class: `notice ${item.ok ? "info" : "warning"}` },
-          h("strong", {}, t(`undo.${item.verb}`) + " · "), item.message,
-          item.files.length ? h("div", { class: "muted small" }, item.files.slice(0, 12).join(", ")) : null,
+          item.ok ? h("strong", {}, t(`undo.${item.verb}`) + " · ") : null, undoDetail(item),
+          ["restored", "removed"].map((kind) => (item[kind].length
+            ? h("div", { class: "muted small" }, t(`undo.files.${kind}`) + item[kind].slice(0, 12).join(", ")) : null)),
           item.conflicts.length ? h("div", { class: "small" }, t("review.conflicts") + item.conflicts.join(", ")) : null);
       default:
         return h("div", { class: `marker ${item.tone || ""}`, "data-key": item.key || "" },
@@ -123,12 +125,13 @@ export function mount(root) {
     }
   }
 
-  // The shipped recordings are in Chinese; the English interface adds a translation.
+  // The shipped recordings are in Chinese. The English interface adds a translation
+  // under each request and a summary under each finished answer.
   function translation(item) {
-    if (session.mode !== "replay") return null;
-    const asked = session.state.items.filter(({ kind }) => kind === "user");
-    const text = requestOf(session.traceId, asked.indexOf(item));
-    return text ? h("p", { class: "translation" }, h("span", {}, t("replay.translated")), text) : null;
+    if (session.mode !== "replay" || item.open) return null;
+    const nth = session.state.items.filter(({ kind }) => kind === item.kind).indexOf(item);
+    const text = (item.kind === "user" ? requestOf : answerOf)(session.traceId, nth);
+    return text ? h("p", { class: "translation" }, h("span", {}, t(`replay.english.${item.kind}`)), rich(text)) : null;
   }
 
   // The end-of-turn verdict, from the checks that actually ran.
@@ -137,7 +140,7 @@ export function mount(root) {
     const glyph = v.status === "passed" ? "✓" : v.status === "failed" ? "✗" : "!";
     const flags = [
       ...v.weakened.map((w) => [t("verify.weakened"), w]),
-      ...v.unproven.map((c) => [t("verify.unproven"), `“${c}”`]),
+      ...v.unproven.map((c) => [t("verify.unproven"), quoted(c)]),
       ...(v.out_of_scope.length ? [[t("verify.outOfScope"), v.out_of_scope.join(", ")]] : []),
       ...v.warnings.map((w) => [t("verify.warning"), w]),
     ];
@@ -145,7 +148,7 @@ export function mount(root) {
       h("div", { class: "verify-head" },
         h("span", { class: "verify-glyph" }, glyph),
         h("strong", {}, t(`verify.${v.status}`)),
-        h("span", { class: "verify-detail" }, v.detail)),
+        h("span", { class: "verify-detail" }, verifyDetail(v))),
       flags.length ? h("ul", { class: "verify-flags" }, flags.map(([label, text]) =>
         h("li", {}, h("span", { class: "chip warn" }, label), " ", text))) : null,
     );
@@ -479,14 +482,14 @@ export function mount(root) {
         && await ask(t("review.force.q"), { details: result.conflicts, okLabel: t("ask.overwrite"), danger: true })) {
       result = await attempt(() => actions.undo(steps, true));
     }
-    if (result) toast(result.message, result.ok ? "" : "bad");
+    if (result) toast(undoDetail(result), result.ok ? "" : "bad");
   }
 
   async function revertFile(file) {
     const question = t("review.revert.q").replace("{file}", file).replace("{n}", review.steps);
     if (!await ask(question, { okLabel: t("review.revert") })) return;
     const result = await attempt(() => actions.revert(file, review.steps));
-    if (result) toast(result.message, result.ok ? "" : "bad");
+    if (result) toast(undoDetail(result), result.ok ? "" : "bad");
   }
 
   function reviewPanels(state) {
@@ -505,7 +508,7 @@ export function mount(root) {
       return out;
     }
     const redoButton = h("button", { type: "button", class: "btn quiet", disabled: state.busy,
-      onclick: async () => { const r = await attempt(actions.redo); if (r) toast(r.message, r.ok ? "" : "bad"); } }, t("review.redo"));
+      onclick: async () => { const r = await attempt(actions.redo); if (r) toast(undoDetail(r), r.ok ? "" : "bad"); } }, t("review.redo"));
     if (!data.turns.length) {
       out.push(h("section", { class: "panel" }, panelTitle(t("review.changes"), "undo"), h("p", { class: "muted" }, t("review.none")),
         h("div", { class: "review-actions" }, redoButton)));
@@ -576,7 +579,7 @@ export function mount(root) {
       h("section", { class: "panel" },
         panelTitle(t("task.rules")),
         data.constraints.length ? h("ol", { class: "ledger-rules" }, data.constraints.map((c, i) =>
-          h("li", {}, h("span", {}, `“${c.text}”`), c.count > 1 ? h("span", { class: "chip" }, `×${c.count}`) : null,
+          h("li", {}, h("span", {}, quoted(c.text)), c.count > 1 ? h("span", { class: "chip" }, `×${c.count}`) : null,
             h("button", { type: "button", class: "ghost small", title: t("task.drop"), "aria-label": t("task.drop"),
               onclick: () => editLedger("drop", "", i) }, "×"))))
           : h("p", { class: "muted small" }, t("task.noRules")),
@@ -588,7 +591,7 @@ export function mount(root) {
       data.files.length ? h("section", { class: "panel" },
         panelTitle(t("task.files")), h("p", { class: "small" }, data.files.slice(-20).join(", "))) : null,
       data.last_verify ? h("section", { class: "panel" },
-        panelTitle(t("task.lastVerify")), h("p", { class: "small" }, `${data.last_verify.at} · ${t(`verify.${data.last_verify.status}`)} — ${data.last_verify.detail}`)) : null,
+        panelTitle(t("task.lastVerify")), h("p", { class: "small" }, `${data.last_verify.at} · ${t(`verify.${data.last_verify.status}`)} · ${data.last_verify.detail}`)) : null,
     ].filter(Boolean);
   }
 
@@ -659,7 +662,7 @@ export function mount(root) {
         h("h2", { id: "confirm-title" }, t("confirm.title")),
         h("p", {}, t("confirm.body")),
         h("pre", { class: "confirm-action" }, pending.message),
-        pending.reason ? h("p", { class: "confirm-why" }, t("confirm.why") + pending.reason) : null,
+        pending.reason ? h("p", { class: "confirm-why" }, t("confirm.why"), rich(reasonOf(session.traceId, pending))) : null,
         reasonInput,
         h("div", { class: "modal-actions" },
           button(t("confirm.deny"), () => answer(false)),

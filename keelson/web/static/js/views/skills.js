@@ -5,6 +5,7 @@ import { getJSON, isStatic } from "../api.js";
 import { clear, fmtPct, h } from "../dom.js";
 import { t } from "../i18n.js";
 import { renderMarkdown } from "../markdown.js";
+import { feedbackOf } from "../recordings.js";
 import { diffView } from "../toolview.js";
 
 function gateTable(gate) {
@@ -26,14 +27,15 @@ function gateTable(gate) {
       " ", gate.reason || ""));
 }
 
-function stepBlock(step, index) {
+function stepBlock(step, index, english) {
   return h("div", { class: "evo-round" },
     h("div", { class: "evo-round-head" },
       h("span", { class: "evo-round-no" }, t("skills.round").replace("{n}", index + 1)),
       h("code", {}, step.action),
       step.version ? h("span", { class: "muted" }, `→ v${step.version}`) : null),
     h("div", { class: "evo-steps" },
-      h("div", { class: "evo-step" }, h("h4", {}, t("skills.step.evidence")), h("blockquote", {}, step.evidence || "—")),
+      h("div", { class: "evo-step" }, h("h4", {}, t("skills.step.evidence")), h("blockquote", {}, step.evidence || "—"),
+        english ? h("p", { class: "translation" }, h("span", {}, t("replay.english.user")), english) : null),
       h("div", { class: "evo-step" }, h("h4", {}, t("skills.step.candidate")),
         h("div", { class: "prose small", html: renderMarkdown(step.candidate.instructions || "—") })),
       h("div", { class: "evo-step" }, h("h4", {}, t("skills.step.decision")),
@@ -48,7 +50,7 @@ function lineageCard(lineage) {
     h("div", { class: "lineage-head" },
       h("h2", {}, h("code", {}, lineage.skill)),
       h("span", { class: `chip ${rejected ? "bad" : "ok"}` }, t(`skills.outcome.${lineage.outcome}`))),
-    lineage.steps.map(stepBlock),
+    lineage.steps.map((step, index) => stepBlock(step, index, feedbackOf(lineage.id, index))),
     h("h3", {}, t(rejected ? "skills.diff.quarantine" : "skills.diff.admit")),
     diffView(lineage.diff),
     lineage.card

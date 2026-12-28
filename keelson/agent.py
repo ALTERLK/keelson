@@ -932,11 +932,12 @@ class Agent:
         code_changed = [p for p in changed if not verify_mod.is_doc(p)]
         commands, source = verify_mod.commands_for()
         if not code_changed:
-            outcome = Outcome(verify_mod.UNVERIFIED, pick("只改了文档", "only documentation changed"))
+            outcome = Outcome(verify_mod.UNVERIFIED, pick("只改了文档", "only documentation changed"), reason="docs_only")
         elif not commands:
             outcome = Outcome(verify_mod.UNVERIFIED, pick(
                 "这个项目没有验证命令：在 KEELSON.md 里加一节 ## Verify（/verify init）",
-                "no check command for this project: add a ## Verify section to KEELSON.md (/verify init)"))
+                "no check command for this project: add a ## Verify section to KEELSON.md (/verify init)"),
+                reason="no_checks")
         else:
             unchanged = self._last_failed is not None and self._last_failed[0] == self._evidence.last_change
             if unchanged:
@@ -963,11 +964,10 @@ class Agent:
             elif not_run:
                 outcome = Outcome(verify_mod.UNVERIFIED, detail, runs)
             else:
-                who = (pick("Agent 自己跑的", "run by the agent") if not missing
-                       else pick("Keelson 跑的", "run by Keelson") if not earlier
-                       else pick("Agent 和 Keelson 跑的", "run by the agent and Keelson"))
-                at = pick("于", "at")
-                outcome = Outcome(verify_mod.PASSED, f"{detail} ({who} {at} {runs[-1].at})", runs)
+                who = (pick("Agent", "the agent") if not missing else "Keelson" if not earlier
+                       else pick("Agent 和 Keelson", "the agent and Keelson"))
+                ran = pick(f"（{who} 于 {runs[-1].at} 运行）", f" (run by {who} at {runs[-1].at})")
+                outcome = Outcome(verify_mod.PASSED, detail + ran, runs)
         outcome.weakened, outcome.changed = weakened, changed
         outcome.out_of_scope = list(dict.fromkeys(self._out_of_scope))
         big = scope_mod.size_warning(self._turn_request, changed)

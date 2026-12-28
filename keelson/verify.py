@@ -461,11 +461,13 @@ class Outcome:
     changed: list[str] = field(default_factory=list)
     out_of_scope: list[str] = field(default_factory=list)   # changed outside the request's scope (with an OK)
     warnings: list[str] = field(default_factory=list)       # e.g. a large change for a short request
+    reason: str = ""                 # why nothing ran: docs_only | no_checks
 
     def event(self) -> dict:
         return {
             "status": self.status, "detail": self.detail, "weakened": self.weakened, "unproven": self.unproven,
             "changed": self.changed[:50], "out_of_scope": self.out_of_scope, "warnings": self.warnings,
+            "reason": self.reason,
             "runs": [{"command": r.command, "exit_code": r.exit_code, "summary": r.summary, "at": r.at}
                      for r in self.runs],
         }

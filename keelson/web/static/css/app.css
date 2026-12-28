@@ -217,7 +217,9 @@ a { color: var(--brand); }
   background: var(--brand-soft); border: 1px solid var(--brand-glow); border-radius: 14px 14px 4px 14px;
   white-space: pre-wrap; overflow-wrap: anywhere;
 }
-.translation { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--brand-glow); color: var(--text-2); font-size: 13px; }
+.translation { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); color: var(--text-2); font-size: 13px; }
+.bubble .translation { border-color: var(--brand-glow); }
+.translation code { white-space: nowrap; }
 .translation span { display: block; color: var(--muted); font-size: 12px; }
 .msg.assistant.streaming .prose > :last-child::after {
   content: ""; display: inline-block; width: 7px; height: 1em; margin-left: 2px;
