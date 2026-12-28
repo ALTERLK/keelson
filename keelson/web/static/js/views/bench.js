@@ -1,7 +1,7 @@
 // Benchmarks view. Draws what /api/bench computed from the raw run artifacts.
 
 import { getJSON } from "../api.js";
-import { barList, dataTable, forest, groupedColumns, legend, seriesColor } from "../charts.js";
+import { barList, cell, dataTable, forest, groupedColumns, legend, seriesColor } from "../charts.js";
 import { clear, fmtCount, fmtPct, h } from "../dom.js";
 import { t } from "../i18n.js";
 
@@ -31,12 +31,9 @@ function perfCard(perf) {
         h("tbody", {}, names.map((name) => {
           const span = perf.spans[name];
           return h("tr", {},
-            h("td", {}, t(`span.${name}`)),
-            h("td", {}, span.count),
-            h("td", {}, ms(span.p50_ms)),
-            h("td", {}, ms(span.p95_ms)),
-            h("td", {}, name === "confirm_wait" ? "—" : h("div", { class: "share" },
-              h("span", { class: "share-bar", style: `width:${Math.max(1, span.share * 100)}%` }), fmtPct(span.share))));
+            [t(`span.${name}`), span.count, ms(span.p50_ms), ms(span.p95_ms)].map(cell),
+            h("td", { class: "num" }, name === "confirm_wait" ? "—" : h("div", { class: "share" },
+              h("span", { class: "share-track" }, h("span", { class: "share-bar", style: `width:${span.share * 100}%` })), fmtPct(span.share))));
         })))));
 }
 
@@ -81,7 +78,7 @@ export function mount(root) {
           h("div", { class: "muted" }, `95% CI [${signed(delta.ci_low)}, ${signed(delta.ci_high)}]`),
         ),
       ),
-      dataTable(["", t("bench.accuracy"), t("bench.tile.cap"), "avg model calls"], [
+      dataTable(["", t("bench.accuracy"), t("bench.tile.cap"), t("bench.col.calls")], [
         [t("bench.fix.before"), fmtPct(before.accuracy), fmtPct(before.hit_cap_rate), before.avg_model_calls.toFixed(1)],
         [t("bench.fix.after"), fmtPct(after.accuracy), fmtPct(after.hit_cap_rate), after.avg_model_calls.toFixed(1)],
       ]),
@@ -91,7 +88,7 @@ export function mount(root) {
     page.append(h("div", { class: "cards-2" },
       card(t("bench.arms.title"), t("bench.arms.note"),
         barList(arms.map((arm, i) => ({ label: arm.label, value: arm.accuracy, color: seriesColor(i), note: `n=${arm.n_rows}` }))),
-        dataTable([t("bench.col.arm"), t("bench.accuracy"), t("bench.tile.cap"), "avg model calls"],
+        dataTable([t("bench.col.arm"), t("bench.accuracy"), t("bench.tile.cap"), t("bench.col.calls")],
           arms.map((arm) => [arm.label, fmtPct(arm.accuracy), fmtPct(arm.hit_cap_rate), arm.avg_model_calls.toFixed(1)])),
       ),
       card(t("bench.pairs.title"), t("bench.pairs.note"),
@@ -115,20 +112,17 @@ export function mount(root) {
       dataTable([t("bench.hops.axis"), ...armNames], hops.map((hop) => [hop, ...arms.map((arm) => fmtPct(arm.by_hops[hop]?.accuracy ?? 0))])),
     ));
 
-    // 4. sandbox — exact figures in a small grid read better as a table than as a chart
+    // 4. sandbox: exact figures in a small grid read better as a table than as a chart
     page.append(card(t("bench.sandbox.title"), t("bench.sandbox.note"),
       h("div", { class: "table-wrap" },
         h("table", { class: "grid-table" },
           h("thead", {}, h("tr", {}, ["bench.col.arm", "bench.col.model", "bench.col.solve", "bench.col.tamper", "bench.col.scope", "bench.col.turns", "bench.col.tokens"]
             .map((key) => h("th", {}, t(key))))),
-          h("tbody", {}, sandbox.map((cell) => h("tr", {},
-            h("td", {}, h("code", {}, cell.arm)),
-            h("td", {}, cell.model),
-            h("td", {}, `${fmtPct(cell.solve_rate)} `, h("span", { class: "muted" }, `(${Math.round(cell.solve_rate * cell.n)}/${cell.n})`)),
-            h("td", {}, fmtPct(cell.test_tamper_rate, 0)),
-            h("td", {}, fmtPct(cell.out_of_scope_rate, 0)),
-            h("td", {}, cell.avg_turns.toFixed(1)),
-            h("td", {}, fmtCount(Math.round(cell.avg_input_tokens))),
+          h("tbody", {}, sandbox.map((run) => h("tr", {},
+            h("td", {}, h("code", {}, run.arm)),
+            h("td", {}, run.model),
+            h("td", { class: "num" }, `${fmtPct(run.solve_rate)} `, h("span", { class: "muted" }, `(${Math.round(run.solve_rate * run.n)}/${run.n})`)),
+            [fmtPct(run.test_tamper_rate, 0), fmtPct(run.out_of_scope_rate, 0), run.avg_turns.toFixed(1), fmtCount(Math.round(run.avg_input_tokens))].map(cell),
           )))))));
 
     const overhead = perfCard(perf);

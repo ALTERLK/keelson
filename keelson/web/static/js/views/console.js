@@ -258,7 +258,7 @@ export function mount(root) {
       const past = session.history.find((row) => row.id === session.traceId);
       dock.append(h("div", { class: "replay-bar" },
         h("div", { class: "replay-head" },
-          h("span", { class: "chip brand" }, t(past ? "sessions.viewing" : "console.replayOf")),
+          h("span", { class: "chip accent" }, t(past ? "sessions.viewing" : "console.replayOf")),
           shipped
             ? h("select", { class: "select", "aria-label": t("nav.traces"), onchange: (e) => loadReplay(e.target.value, { guided: session.guided }) },
                 session.traces.map((trace) => h("option", { value: trace.id, selected: trace.id === session.traceId }, titleOf(trace).replaceAll("`", ""))))

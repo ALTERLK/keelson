@@ -124,7 +124,7 @@ function recentList() {
       h("button", { type: "button", class: "recent-open", disabled: !row.exists, title: row.path,
         onclick: () => open(row.path) },
         h("strong", {}, row.name), h("span", { class: "muted small" }, row.path),
-        row.path === info.current ? h("span", { class: "chip brand" }, t("desktop.project.current")) : null),
+        row.path === info.current ? h("span", { class: "chip accent" }, t("desktop.project.current")) : null),
       h("button", { type: "button", class: "ghost", title: t("desktop.project.forget"), "aria-label": t("desktop.project.forget"),
         onclick: async () => { info.recent = await attempt(() => api().forget(row.path)) || info.recent; projectStep(); } }, "×")))));
 }

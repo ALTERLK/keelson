@@ -1,9 +1,10 @@
-// Charts, drawn by hand in SVG/CSS — no charting library.
+// Charts, drawn by hand in SVG and CSS, without a charting library.
 //
 // Conventions: bars are thin with a rounded data end and a square base; text
 // uses text colours and never the series colour; each series colour is always
 // paired with a visible label; every chart has a "view as table" twin so no
-// value is reachable only by hovering.
+// value is reachable only by hovering. An SVG is drawn at the width it gets, so
+// its text keeps its size on a phone.
 
 import { fmtPct, h, svg } from "./dom.js";
 import { t } from "./i18n.js";
@@ -14,13 +15,31 @@ export function seriesColor(index) {
   return SERIES[index % SERIES.length];
 }
 
+/** A table cell; figures get digits of equal width so that a column lines up. */
+export function cell(content) {
+  return h("td", { class: /^[+−(\[<]?\d/.test(content) ? "num" : null }, content);
+}
+
+/** Calls draw(width) with the width the chart really has, and again when that changes. */
+function fitted(max, draw) {
+  const box = h("div", {});
+  let drawn = 0;
+  new ResizeObserver(([{ contentRect }]) => {
+    const width = Math.min(max, Math.floor(contentRect.width));
+    if (width > 0 && width !== drawn) { drawn = width; box.replaceChildren(draw(width)); }
+  }).observe(box);
+  return box;
+}
+
+const canvas = (width, height) => svg("svg", { viewBox: `0 0 ${width} ${height}`, width, height, class: "chart", role: "img" });
+
 export function dataTable(columns, rows) {
   return h("details", { class: "table-view" },
     h("summary", {}, t("bench.table")),
     h("div", { class: "table-wrap" },
       h("table", {},
         h("thead", {}, h("tr", {}, columns.map((col) => h("th", {}, col)))),
-        h("tbody", {}, rows.map((row) => h("tr", {}, row.map((cell) => h("td", {}, cell))))))));
+        h("tbody", {}, rows.map((row) => h("tr", {}, row.map(cell)))))));
 }
 
 export function legend(labels) {
@@ -45,14 +64,18 @@ function columnPath(x, y, w, height, r) {
 
 /** Grouped columns. groups: [{label, values:[...]}], series: [name, ...]; values are 0..1 */
 export function groupedColumns(groups, series, { axisLabel = "" } = {}) {
-  const W = 640, H = 260, left = 44, right = 12, top = 14, bottom = 46;
+  return fitted(720, (width) => drawColumns(width, groups, series, axisLabel));
+}
+
+function drawColumns(W, groups, series, axisLabel) {
+  const H = 280, left = 44, right = 4, top = 14, bottom = 48;
   const plotW = W - left - right, plotH = H - top - bottom;
   const band = plotW / groups.length;
-  const barW = Math.min(22, (band - 24) / series.length - 2);
+  const barW = Math.min(26, (band - Math.min(24, band * 0.3)) / series.length - 2);
   const groupW = series.length * barW + (series.length - 1) * 2;
   const y = (v) => top + plotH * (1 - v);
 
-  const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart", role: "img" });
+  const root = canvas(W, H);
   for (const tick of [0, 0.25, 0.5, 0.75, 1]) {
     root.append(
       svg("line", { x1: left, x2: W - right, y1: y(tick), y2: y(tick), class: tick === 0 ? "axis" : "grid" }),
@@ -80,7 +103,12 @@ export function groupedColumns(groups, series, { axisLabel = "" } = {}) {
 
 /** Forest plot of differences with intervals. rows: [{label, delta, low, high, significant}] */
 export function forest(rows) {
-  const W = 420, rowH = 46, left = 150, right = 92, top = 10, bottom = 30;
+  return fitted(480, (width) => drawForest(width, rows));
+}
+
+function drawForest(W, rows) {
+  const stacked = W < 380;   // too narrow for a label column: the label goes above its line
+  const rowH = stacked ? 60 : 46, left = stacked ? 8 : 150, right = 94, top = stacked ? 4 : 10, bottom = 30;
   const H = top + rows.length * rowH + bottom;
   const lo = Math.min(0, ...rows.map((r) => r.low)), hi = Math.max(0, ...rows.map((r) => r.high));
   const pad = (hi - lo) * 0.12 || 0.01;
@@ -88,8 +116,9 @@ export function forest(rows) {
   const x = (v) => left + ((v - min) / (max - min)) * (W - left - right);
   const pts = (v) => `${v >= 0 ? "+" : "−"}${Math.abs(v * 100).toFixed(1)}`;
 
-  const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart", role: "img" });
-  root.append(svg("line", { x1: x(0), x2: x(0), y1: top, y2: H - bottom, class: "axis" }));
+  const root = canvas(W, H);
+  const zeroLine = (y1, y2) => root.append(svg("line", { x1: x(0), x2: x(0), y1, y2, class: "axis" }));
+  if (!stacked) zeroLine(top, H - bottom);
   root.append(svg("text", { x: x(0), y: H - 10, class: "tick", "text-anchor": "middle" }, "0"));
   for (const edge of [lo, hi]) {
     if (Math.abs(edge) < 1e-9) continue;
@@ -97,15 +126,16 @@ export function forest(rows) {
   }
 
   rows.forEach((row, i) => {
-    const cy = top + rowH * i + rowH / 2;
+    const cy = top + rowH * i + (stacked ? 38 : rowH / 2);
     const tip = `${row.label}: ${pts(row.delta)} pts, 95% CI [${pts(row.low)}, ${pts(row.high)}]`;
+    if (stacked) zeroLine(cy - 11, cy + 11);   // one piece per row, clear of the labels
     root.append(
-      svg("text", { x: 0, y: cy + 4, class: "row-label" }, row.label),
+      svg("text", { x: 0, y: stacked ? cy - 18 : cy + 4, class: "row-label" }, row.label),
       svg("line", { x1: x(row.low), x2: x(row.high), y1: cy, y2: cy, class: "whisker" + (row.significant ? " sig" : "") }),
       svg("circle", { cx: x(row.delta), cy, r: 6, class: "dot" + (row.significant ? " sig" : "") }),
       svg("text", { x: W - right + 12, y: cy - 2, class: "row-value" }, `${pts(row.delta)} pts`),
       svg("text", { x: W - right + 12, y: cy + 13, class: "tick" }, t(row.significant ? "bench.pairs.sig" : "bench.pairs.ns")),
-      svg("rect", { x: left - 8, y: cy - rowH / 2, width: W - left - right + 16, height: rowH, fill: "transparent", "data-tip": tip }));
+      svg("rect", { x: left - 8, y: cy - 20, width: W - left - right + 16, height: 40, fill: "transparent", "data-tip": tip }));
   });
   return root;
 }
