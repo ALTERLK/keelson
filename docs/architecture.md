@@ -18,7 +18,7 @@ script, not the SVG.
 | Front ends | `keelson/main.py`, `ui.py`, `commands.py`, `terminal_input.py`, `keelson/web/`, `desktop.py` | CLI/REPL, terminal rendering, web console and its sessions, the Windows desktop window |
 | Event bus | `keelson/events.py` | The one stream every front end observes; timing spans; the per-session binding |
 | Runtime | `keelson/agent.py` | The loop, protocol adapters, tool dispatch, context folding, sessions, the end-of-turn check |
-| Safety and undo | `keelson/safety.py`, `checkpoints.py`, `trust.py`, `keelson/platforms/` | Judging commands and paths by reversibility, snapshots and `/undo`, workspace trust, shell, Recycle Bin and process handling per platform |
+| Safety and undo | `keelson/safety.py`, `effects.py`, `checkpoints.py`, `trust.py`, `keelson/platforms/` | Judging commands and paths by reversibility, snapshots and `/undo`, workspace trust, shell, Recycle Bin and process handling per platform |
 | Completion | `keelson/verify.py`, `ledger.py`, `scope.py` | Verified completion, the task ledger, the scope guard |
 | Capabilities | `keelson/tools.py`, `textio.py`, `search.py`, `skills.py`, `memory.py`, `mcp_client.py`, `subagent.py` | Tools and the permission gate, encoding-safe file I/O, search, skills, long-term memory, MCP, sub-agents |
 | Prompt | `keelson/prompt.py` | Assembling the system prompt for the current state, with a stable prefix for caching |
@@ -70,15 +70,19 @@ went. Both are described in [`web-console.md`](web-console.md).
 
 `tools.py::check_permission` returns `allow`, `confirm` or `deny` for every
 call, before anything executes. Since 0.4 the question it asks is **can this be
-undone?** (`keelson/safety.py`):
+undone?** (`keelson/safety.py`; for databases, deployments and servers
+`effects.py`):
 
 - Changes inside the project are covered by the turn's snapshot, so they go
   ahead; `delete_files` moves things to the Recycle Bin, so it goes ahead too.
-- What `/undo` cannot reverse asks, with the reason: installing packages,
-  network access, `git push`, rewriting history, writing outside the project,
-  MCP and unknown tools.
-- Force-pushes, `sudo`, `curl … | sh` and paths containing unset variables ask
-  and can only be allowed once.
+- Installing packages, network access, `git push`, rewriting history, changing
+  a database, a deployed service, servers or cloud resources, removing
+  containers, writing outside the project, MCP and unknown tools ask, with the
+  reason: `/undo` cannot reverse them. Commands are recognised by name; a plain
+  local `git commit` does not ask.
+- Force-pushes, `sudo`, `curl … | sh`, paths containing unset variables, and
+  deleting a database, volume, cluster or cloud resource ask and can only be
+  allowed once.
 - Deleting from the shell is refused (the model is pointed at `delete_files`),
   and so is touching the home folder, a drive root, the project or its parents,
   or a system folder, in every mode.

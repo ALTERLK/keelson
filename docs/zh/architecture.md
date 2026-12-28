@@ -47,7 +47,7 @@ Keelson 更接近：
 | 入口层 | `keelson/main.py`、`ui.py`、`commands.py`、`terminal_input.py`、`keelson/web/`、`desktop.py`、`doctor.py` | 参数解析、REPL、one-shot、终端渲染、Web 控制台与多会话、Windows 桌面窗口、`doctor` / `init` |
 | 事件总线 | `keelson/events.py` | 运行时只发布事件，所有前端都订阅同一条事件流；耗时 span；按会话绑定总线 |
 | Harness 层 | `keelson/agent.py` | Agent Loop、协议适配、工具调度、上下文压缩、session 保存、轮末验证 |
-| 安全与撤销 | `keelson/safety.py`、`checkpoints.py`、`trust.py`、`keelson/platforms/` | 按可逆性判断命令和路径、快照与 `/undo`、工作区信任；各平台的 shell、回收站和进程管理 |
+| 安全与撤销 | `keelson/safety.py`、`effects.py`、`checkpoints.py`、`trust.py`、`keelson/platforms/` | 按可逆性判断命令和路径、快照与 `/undo`、工作区信任；各平台的 shell、回收站和进程管理 |
 | 完工保障 | `keelson/verify.py`、`ledger.py`、`scope.py` | 完工验证、任务账本、范围护栏 |
 | 能力层 | `keelson/tools.py`、`textio.py`、`search.py`、`skills.py`、`memory.py`、`mcp_client.py`、`subagent.py` | 工具与权限门、保编码的文件读写、搜索、Skills、Memory、MCP、子 Agent |
 | Prompt 层 | `keelson/prompt.py` | 动态构建 system prompt，前缀保持稳定以命中缓存 |
@@ -59,7 +59,7 @@ Keelson 更接近：
 
 - `main.py` 只管入口。
 - `agent.py` 只管运行时调度。
-- `tools.py` 只管工具和权限；`safety.py` 只管“这个操作能不能撤销、该不该问”。
+- `tools.py` 只管工具和权限；`safety.py` 只管“这个操作能不能撤销、该不该问”，其中数据库、部署和服务器命令在 `effects.py`。
 - `checkpoints.py`、`verify.py`、`ledger.py`、`scope.py` 各管一个运行时保障，由 `agent.py` 在一轮的开头、工具调用前后和结尾调用。
 - `skills.py` / `skill_evolution.py` 只管能力沉淀。
 - `memory.py` 只管长期事实。
@@ -249,8 +249,9 @@ else:
 |------|------|
 | 项目内的修改、新建文件、普通命令 | 放行：本轮快照覆盖，`/undo` 能撤回 |
 | 项目内的 `delete_files` | 放行：进回收站 |
-| 装包、联网、`git push`、改写历史、写项目外的文件、MCP 和未知工具 | 询问，并用界面语言写明原因 |
-| 强推、`sudo`、`curl … \| sh`、路径里有没设置的变量 | 询问，只能允许一次 |
+| 普通的本地 `git commit` | 放行：git 自己能撤回 |
+| 装包、联网、`git push`、改写历史、改数据库、改线上服务、改服务器或云资源、删容器、写项目外的文件、MCP 和未知工具 | 询问，并用界面语言写明原因 |
+| 强推、`sudo`、`curl … \| sh`、路径里有没设置的变量、删数据库、删数据卷、删集群或云资源 | 询问，只能允许一次 |
 | shell 里的删除（`rm`、`del`、`Remove-Item` 等） | 拒绝，提示模型改用 `delete_files` |
 | 动主目录、盘符根、项目本身或其上级；写系统目录 | 任何模式都拒绝 |
 
@@ -267,7 +268,7 @@ else:
 - 克隆来的项目，其 allow 规则和 MCP 服务要等目录被信任后才生效（`keelson/trust.py`）。
 - 改范围外的文件要询问（`keelson/scope.py`）。
 
-这一层的目标不是阻止 Agent 工作，而是让能撤销的事情不打扰你、撤不回的事情一定先问你。完整的表和边界见[安全与撤销](safety.md)。
+这一层的目标不是阻止 Agent 工作，而是让能撤销的事情不打扰你；撤不回的命令，只要它认得出，就先问你。完整的表和边界见[安全与撤销](safety.md)。
 
 ### 7.1 Shell 的执行方式
 
@@ -541,7 +542,7 @@ Web 控制台在此之上提供了会话的浏览与恢复：每个会话的事�
 | 一次请求怎么跑完整 Agent Loop？ | `keelson/agent.py` |
 | 模型怎么调用工具？ | `keelson/agent.py::_execute_tool_call()` |
 | 工具具体怎么执行？ | `keelson/tools.py` |
-| 权限怎么判断？ | `keelson/tools.py::check_permission()`、`keelson/safety.py` |
+| 权限怎么判断？ | `keelson/tools.py::check_permission()`、`keelson/safety.py`、`keelson/effects.py` |
 | 怎么撤销？ | `keelson/checkpoints.py` |
 | “做完了”怎么核实？ | `keelson/verify.py`、`keelson/agent.py::_end_of_turn_check()` |
 | 压缩后怎么不丢规则？ | `keelson/ledger.py` |

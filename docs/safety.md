@@ -20,7 +20,9 @@ Two promises, and exactly how far they go.
 | Writing into system folders (`C:\Windows`, `Program Files`, `/usr`, `/etc`, …) or Keelson's checkpoint store | Refused in every mode. | same |
 | Writing outside the project | Asked about, with the path. Can only be allowed once. | `safety.assess_path` |
 | Things `/undo` cannot reverse: package installs, network access, `git push`, history rewrites | Asked about, with the reason. Can be allowed for the session or always for the project. | `safety.assess_shell` |
-| Force-push, `git clean -x`, publishing, `sudo`, `curl … \| sh`, inline code that deletes files | Asked about, and never "always allowed". | same |
+| Changing a database (`sqlite3`, `psql`, `alembic upgrade`, `manage.py migrate`), a deployed service (`vercel --prod`, `fly deploy`), servers, clusters or cloud resources (`terraform apply`, `kubectl apply`, `aws s3 cp`); switching to another cluster or account, which your own terminal then uses too (`kubectl config use-context`); removing containers or images (`docker rm`) | The same. What only looks runs without a question: `SELECT`, `terraform plan`, `kubectl get`, `--dry-run`. | same |
+| Scripts and tasks whose name says that they deploy, publish or migrate: `npm run deploy`, `make migrate`, `deploy.sh` | The same. | same |
+| Force-push, `git clean -x`, publishing, `sudo`, `curl … \| sh`, inline code that deletes files or changes a database; deleting rows, a table, a database, a volume, a cluster or a cloud resource (`DELETE FROM`, `DROP TABLE`, `docker volume rm`, `docker compose down -v`, `kubectl delete`, `terraform destroy`) | Asked about, and never "always allowed". | same |
 | A cloned repository that ships `run_shell(*)` or an MCP server | Its allow rules and MCP servers stay off until you trust the folder. | `keelson/trust.py` |
 | Deleting through Keelson | `delete_files` moves to the Recycle Bin (Trash). If that fails, nothing is deleted. | `keelson/platforms/trash.py` |
 
@@ -45,9 +47,17 @@ Said plainly, so nobody relies on more than there is:
   the command line it can see; it cannot see what a program does once it
   runs. A script that deletes files is not stopped. Its changes *inside the
   project* are still undone by `/undo`.
-- **Not undoable:** installed packages, commits and pushes, databases, anything
-  sent over the network, and files outside the project changed by a shell
-  command. These are the actions the gate asks about.
+- **Not undoable:** installed packages, commits and pushes, databases,
+  deployments, servers, containers, anything sent over the network, and files
+  outside the project changed by a shell command. The gate asks before the
+  commands in the table above. It knows them by name; the list is in
+  `keelson/effects.py`.
+- **Not undoable, and not asked about:** a plain local `git commit`, which stays
+  on your machine and which git itself can take back
+  (`git reset --soft HEAD~1`); containers that `docker compose up` starts and
+  `docker compose down` removes (without `-v` the volumes stay); a migration or
+  a deployment inside a script whose name does not say so; and programs the
+  gate does not know.
 - **Not in the snapshot:** files ignored by `.gitignore` (unless Keelson's own
   file tools changed them), `node_modules`, `.venv` and similar folders, and new
   files over 50 MB. Deleting them with `delete_files` still goes to the

@@ -90,7 +90,7 @@ The **permission mode** at the bottom left decides how much it does without aski
 
 | Mode | What it does |
 |---|---|
-| Default: undoable changes go ahead, the rest asks | Changes and new files inside the project and ordinary commands go ahead (all undoable). Installing packages, network access, `git push`, writing outside the project and anything else undo can't reverse ask first |
+| Default: undoable changes go ahead, the rest asks | Changes and new files inside the project and ordinary commands go ahead; what they change in the project's files can be undone. Installing packages, network access, `git push`, changing a database, a deployed service, servers or cloud resources, removing containers and writing outside the project ask first |
 | Accept edits | Same as Default (kept for compatibility) |
 | Plan (read-only) | Reads and writes a plan; changes nothing. The plan pops up for your approval when it's ready |
 | Don't ask | Denies anything that would ask; for unattended runs |
@@ -153,7 +153,7 @@ Worth knowing:
 
 - Snapshots live in Keelson's own folder (`~/.keelson/projects/`). **Your project's `.git` is never touched.**
 - If you changed a file yourself after that turn, undo stops and tells you rather than overwrite your edit.
-- What can't be undone: installed packages, commits and pushes, databases, anything sent over the network. Those are exactly the actions that ask first.
+- What can't be undone: installed packages, commits and pushes, databases, deployments, servers, containers, anything sent over the network. The commands Keelson knows to do this ask first; a plain local `git commit` does not, and Keelson can't see what a script does. See [Safety and undo](safety.md).
 
 In the terminal the same commands are `/undo`, `/redo`, `/rewind N` and `/revert <file>`.
 
@@ -213,7 +213,7 @@ Look in `~/.keelson/logs/desktop.log`. The window needs WebView2, which Windows 
 The agent's commands run in your system environment, as if you opened PowerShell yourself. If the project uses a virtual environment, install its dependencies first, or write the check with a full path in `KEELSON.md`, such as `.venv\Scripts\python -m pytest -q`.
 
 **Will it mess up my files?**
-It works only inside the chosen folder, and its changes can be undone; anything undo can't reverse asks first; deletions go to the Recycle Bin. To be more careful, switch the mode to "Plan (read-only)" and read the plan before anything changes.
+It works only inside the chosen folder, and its changes to the files there can be undone; installs, network access, database and deploy commands ask first; deletions go to the Recycle Bin. To be more careful, switch the mode to "Plan (read-only)" and read the plan before anything changes.
 
 **How much did it cost?**
 The Overview tab shows the session's tokens, estimated cost and cache hit rate; the Timing tab draws the time as a waterfall.

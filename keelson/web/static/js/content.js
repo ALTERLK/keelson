@@ -117,10 +117,10 @@ export const stages = [
   {
     name: { en: "Permission gate", zh: "权限门" },
     what: {
-      en: "Before a tool runs, the gate allows it, asks you or refuses it, depending on what `/undo` can reverse. Edits and ordinary commands inside the project run without asking. Installing packages, network access, `git push` and writing outside the project ask first and say why. Deleting the home folder or erasing a disk is refused in every mode.",
-      zh: "工具执行之前，权限门按能不能撤销决定放行、询问还是拒绝。项目里的编辑和普通命令直接放行；装包、联网、`git push` 和写项目外的文件先问你，并写明原因；删主目录、擦盘在任何模式下都拒绝。",
+      en: "Before a tool runs, the gate allows it, asks you or refuses it, depending on what `/undo` can reverse. Edits and ordinary commands inside the project run without asking. Installing packages, network access, `git push`, database, deploy and server commands and writing outside the project ask first and say why. Deleting the home folder or erasing a disk is refused in every mode.",
+      zh: "工具执行之前，权限门按能不能撤销决定放行、询问还是拒绝。项目里的编辑和普通命令直接放行；装包、联网、`git push`、改数据库、部署、改服务器和写项目外的文件先问你，并写明原因；删主目录、擦盘在任何模式下都拒绝。",
     },
-    code: ["keelson/tools.py", "keelson/safety.py"],
+    code: ["keelson/tools.py", "keelson/safety.py", "keelson/effects.py"],
   },
   {
     name: { en: "Tool", zh: "工具执行" },
@@ -160,8 +160,8 @@ export const help = {
     zh: "Token 是模型读写的计量单位，成本据此估算。上下文窗口是模型一次能装下的量，快满时较早的历史会被折叠。缓存命中是服务商已经见过的输入，只按一小部分价格计费。",
   },
   gate: {
-    en: "Every tool call passes the permission gate first. Allowed: it ran without asking, because undo covers it. Asked you: undo cannot reverse it, so it waited for your decision. Denied: it did not run, and the model was told why.",
-    zh: "每次工具调用都先过权限门。放行：没有问你就执行了，因为可以撤销。询问用户：撤销不了，停下来等你决定。拒绝：没有执行，并把原因告诉了模型。",
+    en: "Every tool call passes the permission gate first. Allowed: the gate saw nothing irreversible in it, so it ran without asking. Asked you: undo cannot reverse it, so it waited for your decision. Denied: it did not run, and the model was told why.",
+    zh: "每次工具调用都先过权限门。放行：看不出有撤销不了的操作，没有问你就执行了。询问用户：撤销不了，停下来等你决定。拒绝：没有执行，并把原因告诉了模型。",
   },
   guards: {
     en: "Loop guard: how often a tool was stopped for repeating without new results. Context folds: how often history was condensed. Tool errors: calls that failed. The model sees each failure as it is.",

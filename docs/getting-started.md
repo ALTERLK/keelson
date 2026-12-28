@@ -42,7 +42,7 @@ do for itself, or cannot be trusted to:
 |---|---|---|
 | **Learns your ways** | Forgets the preferences you gave it last time | Turns durable feedback into skills; a new version goes live only if it is no worse than the old one |
 | **Checks its own work** | Says "done, all tests pass" when they never ran or failed | Runs the checks itself at the end of the turn and shows a Verified / Checks fail / Not verified badge from the real result; a "pass" with no evidence is flagged |
-| **Stays out of trouble** | Can't judge whether an action is dangerous | No real deletion: deletes go to the Recycle Bin; the home folder and drive roots are off limits; anything undo can't reverse asks you first and says why |
+| **Stays out of trouble** | Can't judge whether an action is dangerous | No real deletion: deletes go to the Recycle Bin; the home folder and drive roots are off limits; installs, network access, database and deploy commands ask you first and say why |
 | **Keeps your rules** | Loses your instructions when a long conversation is compressed | Keeps your rules word for word in a task ledger and puts them back after every fold |
 | **Takes it all back** | Can't roll back a change that went wrong | Snapshots before every turn; `/undo` restores the project files, shell changes included |
 
@@ -214,8 +214,9 @@ Keelson decides whether to ask by **whether the action can be undone**:
 |---|---|
 | Changes, new files and ordinary commands inside the project | goes ahead (snapshotted, so undoable) |
 | Deleting project files with `delete_files` | goes ahead (to the Recycle Bin) |
-| Installing packages, network access, `git push`, rewriting history, writing outside the project, MCP tools | asks, and says why |
-| Force-push, `sudo`, `curl … \| sh`, unset variables in a path | asks, and can only be allowed once |
+| A plain local `git commit` | goes ahead (git itself can take it back) |
+| Installing packages, network access, `git push`, rewriting history, changing a database, a deployed service, servers or cloud resources, removing containers, writing outside the project, MCP tools | asks, and says why |
+| Force-push, `sudo`, `curl … \| sh`, unset variables in a path, deleting a database, volume, cluster or cloud resource | asks, and can only be allowed once |
 | Deleting from the shell (`rm`, `del`, `Remove-Item`, …) | refused; the model is told to use `delete_files` |
 | Touching the home folder, a drive root, the project itself or its parents; writing system folders | refused in every mode |
 
@@ -272,8 +273,9 @@ The build folder is gone and fizzbuzz.py is as it was.
 
 If you changed a file yourself after that turn, undo stops and lists it rather
 than overwrite your edit. What can't be undone: installed packages, commits and
-pushes, databases, anything sent over the network. Those are exactly the
-actions that ask first in Step 5.
+pushes, databases, deployments, servers, containers, anything sent over the
+network. The table in Step 5 says which commands ask first. What a script does
+inside, Keelson cannot see.
 
 ## Step 7: make it remember what you said
 
@@ -332,10 +334,11 @@ the project root with the commands as a list (for example
 in use.
 
 **Will it change files I care about?**
-It only works in the directory you start it in, and its changes can be undone;
-anything undo can't reverse asks first; deletions go to the Recycle Bin. It
-declares which files it means to change before it starts, and changing others
-asks you. To be stricter, use `keelson --plan`: read-only, it produces a plan.
+It only works in the directory you start it in, and its changes to the files
+there can be undone; installs, network access, database and deploy commands ask
+first; deletions go to the Recycle Bin. It declares which files it means to
+change before it starts, and changing others asks you. To be stricter, use
+`keelson --plan`: read-only, it produces a plan.
 
 **Is it expensive?**
 That depends entirely on the model you choose. The inspector shows tokens,

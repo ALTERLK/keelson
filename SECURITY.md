@@ -10,11 +10,13 @@ in [Safety and undo](docs/safety.md).
 - **Every tool call is checked before it runs** (`keelson/tools.py::check_permission`,
   `keelson/safety.py`). The question is whether the action can be undone:
   - changes inside the project are snapshotted first and go ahead;
-  - what `/undo` cannot reverse (installing packages, network access,
-    `git push`, rewriting history, writing outside the project, MCP and
-    unknown tools) asks you first and says why;
-  - force-pushes, `sudo`, `curl … | sh` and paths with unset variables can
-    only be allowed once, never always.
+  - installing packages, network access, `git push`, rewriting history,
+    changing a database, a deployed service, servers or cloud resources,
+    removing containers, writing outside the project, MCP and unknown tools
+    ask you first and say why, because `/undo` cannot reverse them;
+  - force-pushes, `sudo`, `curl … | sh`, paths with unset variables, and
+    deleting a database, volume, cluster or cloud resource can only be allowed
+    once, never always.
 - **Some things are refused in every mode, `--yolo` included**: moving or
   deleting the home folder, a drive root, the project or a folder above it;
   writing system folders or Keelson's checkpoint store; wiping disks
@@ -61,8 +63,11 @@ in [Safety and undo](docs/safety.md).
 - **`--yolo` (`bypassPermissions`) turns every question off.** Only the
   refusals above remain. Use it only in a throwaway environment.
 - **Undo has limits**: ignored files, `node_modules`-style folders, new files
-  over 50 MB, installed packages, commits and pushes, databases and anything
-  sent over the network are not covered.
+  over 50 MB, installed packages, commits and pushes, databases, deployments,
+  servers, containers and anything sent over the network are not covered. The
+  gate asks before the commands it knows by name. A plain local `git commit`, a
+  migration or deployment inside a script whose name does not say so, and
+  programs the gate does not know run without a question.
 - **Prompt injection is not solved.** Text in a file or a tool result can try
   to steer the model. The gate limits what a steered model can do without your
   approval; it does not stop the attempt.

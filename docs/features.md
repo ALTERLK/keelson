@@ -43,8 +43,9 @@ folder. Models make mistakes, and can be steered by hostile text in a file.
 |---|---|---|
 | Edits, new files, ordinary commands inside the project | allow | a checkpoint covers them: `/undo` takes them back |
 | `delete_files` inside the project | allow | goes to the Recycle Bin |
-| Installing packages, network access, `git push`, history rewrites, writing outside the project, MCP and unknown tools | ask, with the reason | `/undo` cannot reverse them |
-| Force-push, `git clean -x`, publishing, `sudo`, `curl … \| sh`, a path with an unset variable | ask, **once only** | never "always allowed" |
+| A plain local `git commit` | allow | stays on your machine; git itself can take it back |
+| Installing packages, network access, `git push`, history rewrites, changing a database, a deployed service, servers or cloud resources, removing containers, writing outside the project, MCP and unknown tools | ask, with the reason | `/undo` cannot reverse them |
+| Force-push, `git clean -x`, publishing, `sudo`, `curl … \| sh`, a path with an unset variable, deleting a database, volume, cluster or cloud resource | ask, **once only** | never "always allowed" |
 | Deleting from the shell (`rm`, `del`, `Remove-Item`, `find -delete`, …) | deny | use `delete_files` |
 | Moving or deleting the home folder, a drive root, the project folder or a folder above it; writing to system folders | deny, in every mode | nothing should do this |
 
@@ -131,10 +132,12 @@ folders, files ignored by `.gitignore`, and new files over 50 MB are not
 snapshotted; ignored files that Keelson's own tools change are saved
 separately, so `/undo` covers them too.
 
-**Not covered:** installed packages, commits and pushes, databases, the
-network, and files outside the project that a shell command changed. Those are
-exactly the actions the permission gate asks about first. Without git, only
-Keelson's own file tools can be undone, the terminal says so, and ordinary
+**Not covered:** installed packages, commits and pushes, databases,
+deployments, servers, containers, the network, and files outside the project
+that a shell command changed. The permission gate asks before the commands it
+knows to do this. It does not ask about a plain local `git commit`, and it
+cannot see what a script does; see [Safety and undo](safety.md). Without git,
+only Keelson's own file tools can be undone, the terminal says so, and ordinary
 shell commands then ask before they run.
 
 ## Verified completion

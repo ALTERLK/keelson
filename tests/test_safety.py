@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -285,6 +286,16 @@ def test_a_program_of_the_project_is_judged_by_its_first_word(ws):
     assert safety.assess_shell("python cli.py db upgrade").rule_keys == ["python cli.py db upgrade"]
     assert action("go run . migrate up") == action("flask init-db") == "confirm"
     assert action("python cli.py serve") == action("./build.sh release") == "allow"
+
+
+@pytest.mark.parametrize("page", ["safety.md", "zh/safety.md"])
+def test_the_safety_page_says_what_the_gate_does(ws, page):
+    lines = (Path(__file__).parents[1] / "docs" / page).read_text(encoding="utf-8").splitlines()
+    rows = [line.split("|") for line in lines if "`terraform apply`" in line or "`npm run deploy`" in line]
+    asks, runs = (re.findall(r"`([^`]+)`", " ".join(row[column] for row in rows)) for column in (1, 2))
+    assert len(rows) == 2 and "alembic upgrade" in asks and "terraform plan" in runs
+    assert {command: action(command) for command in asks} == dict.fromkeys(asks, "confirm")
+    assert {command: action(command) for command in runs} == dict.fromkeys(runs, "allow")
 
 
 def test_compound_commands_are_judged_part_by_part(ws):
