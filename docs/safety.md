@@ -6,8 +6,8 @@ Two promises, and exactly how far they go.
 
 1. **Keelson does not cause catastrophic damage.** Nothing is deleted for good,
    and the home folder, drive roots and system folders are off limits.
-2. **Everything it does inside the project can be undone**, including what its
-   shell commands did.
+2. **What it changes in the project's files can be undone**, including what its
+   shell commands did. The exceptions are listed below.
 
 ## What is stopped, and how
 

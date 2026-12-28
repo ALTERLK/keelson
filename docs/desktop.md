@@ -2,7 +2,7 @@
 
 **English** | [中文](zh/desktop.md)
 
-This page goes from download to undo, with a screenshot for each step. The screenshots are the real 0.4.0 interface: the wizard and console were running, and the task really went to DeepSeek (`deepseek-v4.1-flash`). The project lives in a demo folder, `E:\demo\pager-demo`; your paths will differ.
+This page goes from download to undo, with a screenshot for each step. The screenshots are the real 0.4.0 interface: the wizard and console were running, and the task really went to DeepSeek (`deepseek-v4.1-flash`). The project lives in a demo folder, `E:\demo\pager-demo`; your paths will differ. Only the permission dialog below comes from a recorded run in the current source, where the navigation is at the top instead of the side.
 
 Just want a look first, without installing? The [live demo](https://alterlk.github.io/keelson/) is the same console in replay mode.
 
@@ -27,6 +27,8 @@ Just want a look first, without installing? The [live demo](https://alterlk.gith
 3. Double-click `Keelson.exe`.
 
 It needs 64-bit Windows 10 or 11. You don't need Python, Node or any other runtime; the window uses WebView2, which ships with Windows.
+
+Install [Git for Windows](https://git-scm.com/downloads/win) as well: without it, `/undo` cannot restore files changed by shell commands.
 
 > **On first launch Windows may show "Windows protected your PC".** The build is not code-signed, so SmartScreen stops it once. Click "More info", then "Run anyway". To check the download first, run `Get-FileHash .\Keelson-0.4.0-windows-x64.zip` in PowerShell and compare it with the SHA-256 on the release page.
 

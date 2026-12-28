@@ -130,7 +130,7 @@ These four are enforced by the runtime, not asked of the model in the prompt.
 ## Platforms and the desktop app
 
 Platform-specific code lives in `keelson/platforms/`: the shell (on Windows,
-PowerShell 7 or else Windows PowerShell 5.1, run with UTF-8 output; bash
+PowerShell 7 or else Windows PowerShell 5.1, run with UTF-8 output; `/bin/sh`
 elsewhere), the Recycle Bin (`send2trash`) and process handling (no console
 windows, killing whole process trees). `keelson/textio.py` keeps a file's
 encoding (UTF-8, BOM, GBK), line endings and untouched bytes intact on edit,

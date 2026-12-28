@@ -1,9 +1,8 @@
 """Everything that differs between operating systems, behind one import.
 
 The rest of Keelson asks this package instead of checking ``sys.platform``
-itself, so adding Linux or macOS support means adding a backend here, not
-hunting through the agent. Windows is the primary target for 0.4; the POSIX
-branches are kept working (CI runs on Ubuntu) but are not yet tuned.
+itself. Windows is the main target. The command line also runs on Linux and
+macOS through the POSIX branches here; CI covers Ubuntu, not macOS.
 
 Named ``platforms`` (plural) so it can never shadow the standard library's
 ``platform`` module.

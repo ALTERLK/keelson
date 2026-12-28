@@ -44,7 +44,7 @@ do for itself, or cannot be trusted to:
 | **Checks its own work** | Says "done, all tests pass" when they never ran or failed | Runs the checks itself at the end of the turn and shows a Verified / Checks fail / Not verified badge from the real result; a "pass" with no evidence is flagged |
 | **Stays out of trouble** | Can't judge whether an action is dangerous | No real deletion: deletes go to the Recycle Bin; the home folder and drive roots are off limits; anything undo can't reverse asks you first and says why |
 | **Keeps your rules** | Loses your instructions when a long conversation is compressed | Keeps your rules word for word in a task ledger and puts them back after every fold |
-| **Takes it all back** | Can't roll back a change that went wrong | Snapshots before every turn; `/undo` restores everything, shell changes included |
+| **Takes it all back** | Can't roll back a change that went wrong | Snapshots before every turn; `/undo` restores the project files, shell changes included |
 
 The steps below let you see each one.
 

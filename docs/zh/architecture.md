@@ -291,7 +291,7 @@ else:
 
 ### 7.3 平台层与桌面版
 
-平台相关的代码都在 `keelson/platforms/`：shell（Windows 上优先 PowerShell 7，否则 Windows PowerShell 5.1，输出统一为 UTF-8；其它系统用 bash）、回收站（`send2trash`）、进程管理（不弹黑框、杀整棵进程树）。`keelson/textio.py` 编辑文件时保留原编码（UTF-8、BOM、GBK）、换行和未改动的字节，无法原样往返的文件拒绝编辑。
+平台相关的代码都在 `keelson/platforms/`：shell（Windows 上优先 PowerShell 7，否则 Windows PowerShell 5.1，输出统一为 UTF-8；其它系统用 `/bin/sh`）、回收站（`send2trash`）、进程管理（不弹黑框、杀整棵进程树）。`keelson/textio.py` 编辑文件时保留原编码（UTF-8、BOM、GBK）、换行和未改动的字节，无法原样往返的文件拒绝编辑。
 
 `keelson/desktop.py` 用 pywebview（Windows 上是 WebView2）把同一个控制台装进窗口。窗口里的桥接对象 `DesktopApi` 负责首次运行向导；控制台服务作为子进程在所选项目目录里运行，切换项目时重启，关窗口时一起退出。`scripts/build_desktop.py` 用 PyInstaller 打出 `Keelson.exe` 和 `keelson-cli.exe`。使用说明见[桌面版使用手册](desktop.md)。
 

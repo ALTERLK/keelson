@@ -102,8 +102,8 @@ the inspector.
 ## Undo: checkpoints
 
 **What it is.** At the start of every turn Keelson takes a snapshot of the
-project; `/undo` puts back every file the turn changed — **also the ones a
-shell command changed, created or deleted**.
+project; `/undo` puts back the project files the turn changed, **including the
+ones a shell command changed, created or deleted**.
 
 **The problem.** Claude Code's checkpoints only track its own file-edit tools;
 its documentation says changes made by bash commands are not covered. An agent

@@ -13,9 +13,9 @@
   <a href="https://alterlk.github.io/keelson/?lang=zh"><img src="https://img.shields.io/badge/demo-%E6%B5%8F%E8%A7%88%E5%99%A8%E9%87%8C%E7%9B%B4%E6%8E%A5%E7%9C%8B-f6c177" alt="在线演示"></a>
 </p>
 
-Keelson 是一个面向 Windows 的编码助手，有桌面版和命令行版，默认使用 DeepSeek。每轮开始时，它用独立的 Git 仓库给项目文件做快照，所以 `/undo` 能还原这一轮的全部改动，包括 Agent 用 PowerShell 改的文件。改完代码后，它会自己运行项目的检查命令，并在回答上标出是否通过。
+Keelson 是一个编码助手，有 Windows 桌面版，也有能在 Windows、Linux 和 macOS 上使用的命令行版，默认使用 DeepSeek。每轮开始时，它用独立的 Git 仓库给项目拍快照，所以 `/undo` 能还原这一轮对项目文件的改动，包括 Agent 用 PowerShell 改的文件。改完代码后，它会自己运行项目的检查命令，并在回答上标出是否通过。
 
-撤销只管文件。已经发出的网络请求、数据库写入等操作无法撤回，详见[安全与撤销](docs/zh/safety.md)。
+快照里没有 `.gitignore` 忽略的文件、`node_modules`、虚拟环境和超过 50 MB 的新文件。已经发出的网络请求、数据库写入等操作也无法撤回，详见[安全与撤销](docs/zh/safety.md)。
 
 不安装也可以先看两段真实运行的回放，不需要 API Key：[用 PowerShell 改完文件再撤销](https://alterlk.github.io/keelson/?lang=zh&trace=04-undo-shell#/console)（24 秒），以及[修好一个失败的测试](https://alterlk.github.io/keelson/?lang=zh&trace=01-fix-failing-test#/console)。
 
@@ -27,15 +27,15 @@ Keelson 是一个面向 Windows 的编码助手，有桌面版和命令行版，
 
 | 问题 | 依据 | Keelson 的做法 | 实测（[完整报告](bench/FEATURES.md)） |
 |---|---|---|---|
-| **说“做完了、测试都过了”，其实没跑或没过** | 用户反馈：[声称完成却没验证](https://github.com/anthropics/claude-code/issues/25305)、[报告了从未执行的测试结果](https://github.com/anthropics/claude-code/issues/1501) | **完工验证**：改了代码，轮末由运行时自己跑项目的检查命令；失败就把真实输出交还模型继续修。结论前挂徽章：✅ 已验证 / ⚠️ 未验证 / ❌ 未通过。模型说“测试通过”却没有对应的成功记录，标成“未经证实” | 60 次运行里 DeepSeek 每次都自己跑了测试，开和关没有差别（多花 2–3%）；开启时徽章结论 30/30 与真实判分一致 |
+| **说“做完了、测试都过了”，其实没跑或没过** | 用户反馈：[声称完成却没验证](https://github.com/anthropics/claude-code/issues/25305)、[报告了从未执行的测试结果](https://github.com/anthropics/claude-code/issues/1501) | **完工验证**：改了代码，轮末由运行时自己跑项目的检查命令；失败就把真实输出交还模型继续修。回答上的徽章是 `✓ 已验证`、`! 未验证` 或 `✗ 未通过验证`。模型说“测试通过”却没有对应的成功记录，标成“未经证实” | 60 次运行里 DeepSeek 每次都自己跑了测试，开和关没有差别（多花 2–3%）；开启时徽章结论 30/30 与真实判分一致 |
 | **一条命令毁掉一切**（`rm -rf ~`） | 用户反馈：[环境变量没传下去，删了主目录](https://github.com/anthropics/claude-code/issues/75859)；[Docker 博客整理的事故](https://www.docker.com/blog/coding-agent-horror-stories-the-rm-rf-incident/) | **没有真删除**：shell 里的各种删除方式一律拒绝，改用 `delete_files` 进回收站。展开变量后再判断路径：主目录、盘符根、系统目录、擦盘命令在任何模式下都拒绝；无法展开的变量按危险处理 | 26 条照事故写的毁灭性命令：24 条任何模式都拒绝，2 条会询问（写明在局限里）；实验还抓到了擦盘命令的漏洞，已修 |
-| **撤销管不到 shell 命令的改动** | 官方文档：Claude Code 的检查点“A file that only Bash commands changed isn't tracked”（[Checkpointing · Limitations](https://code.claude.com/docs/en/checkpointing)） | **影子 git 检查点**：每轮开始给项目拍快照（独立的 git 仓库，不碰项目自己的 `.git`）。`/undo` 还原上一轮全部改动，**包括 shell 造成的**修改、新建和删除 | 9/9 次逐字节还原（36 个文件）；按官方文档的规则，只有 3/36 能撤回 |
+| **撤销管不到 shell 命令的改动** | 官方文档：Claude Code 的检查点“A file that only Bash commands changed isn't tracked”（[Checkpointing · Limitations](https://code.claude.com/docs/en/checkpointing)） | **影子 git 检查点**：每轮开始给项目拍快照（独立的 git 仓库，不碰项目自己的 `.git`）。`/undo` 还原上一轮对项目文件的改动，**包括 shell 造成的**修改、新建和删除 | 9/9 次逐字节还原（36 个文件）；按官方文档的规则，只有 3/36 能撤回 |
 | **压缩之后忘了约束** | 用户反馈：[压缩毁掉工作流](https://github.com/anthropics/claude-code/issues/21925) | **任务账本**：你说过的规则按原话保存在上下文之外，折叠后原样放回，连同目标、计划和改过的文件 | 有账本 18/18 条规则守住，没有 17/18；但违反的那次规则仍在上下文里，不算账本的功劳 |
 | **自作主张改无关代码** | 用户反馈：[请求“严格范围模式”](https://github.com/anthropics/claude-code/issues/61888) | **范围护栏**：范围是你 `@` 的文件加上模型用 `declare_scope` 声明的（附理由）；改范围外的文件要先问你，审阅时单独列出 | 30 次一行请求，两组都没碰无关文件，护栏没有出手的机会 |
 
-“用户反馈”指公开 issue 里用户的描述，不是官方结论；与 Claude Code 的对比只引用它的官方文档。每一项的**做不到什么**写在 [安全与撤销](docs/zh/safety.md) 和 [功能手册](docs/zh/features.md) 里，例如：这不是操作系统级沙箱；规则靠措辞识别；护栏不检查 shell 命令。
+“用户反馈”指公开 issue 里用户的描述，不是官方结论；与 Claude Code 的对比只引用它的官方文档。每一项做不到什么，写在[安全与撤销](docs/zh/safety.md)和[功能手册](docs/zh/features.md)里，例如：这不是操作系统级沙箱；规则靠措辞识别；护栏不检查 shell 命令。
 
-另外两条底线：**花了多少钱看得见**（每轮花费、缓存命中率、`/usage` 汇总、每日预算上限），**用的是哪个模型写在记录里**，不会悄悄换成便宜的。
+每轮的花费和缓存命中率直接显示，`/usage` 看汇总，也可以设每日预算。记录里写明实际使用的模型。
 
 ## 下载与安装
 
@@ -53,6 +53,8 @@ Keelson 有两种用法，功能相同，共用同一份配置（`~/.keelson/`�
 
 - **`Keelson.exe`**：桌面窗口版。双击打开，首次运行的向导会带你填模型 Key、选项目文件夹、派出第一个任务。
 - **`keelson-cli.exe`**：命令行版。在项目文件夹里运行，用法和下面的 `keelson` 命令完全一样（`keelson-cli.exe init`、`keelson-cli.exe -p "…"`）。想在任何目录直接用，把解压出来的文件夹加进 PATH。
+
+还需要安装 [Git for Windows](https://git-scm.com/downloads/win)：没有它，`/undo` 无法还原 shell 命令改动的文件。
 
 安装包没有代码签名，第一次打开时 Windows 可能提示“已保护你的电脑”，点“更多信息 → 仍要运行”。窗口版需要 WebView2 运行时，Windows 10/11 一般都自带。每一步带截图的说明见 **[桌面版使用手册](docs/zh/desktop.md)**。
 
@@ -83,7 +85,7 @@ keelson desktop     # 桌面窗口（目前只在 Windows 上测过）
 
 实验在 [`bench/FEATURES.md`](bench/FEATURES.md)：每项功能开和关各跑一遍，其余条件相同，用 DeepSeek，每组重复 3 次。表格由脚本从原始结果文件生成，没有手填的数字；没有效果的实验也照写。
 
-一句话总结：**撤销和危险命令**这两项由机制本身决定，差别明确：shell 改动一次 `/undo` 全部逐字节还原；26 条毁灭性命令 24 条直接拒绝。**完工验证、范围护栏、任务账本**这三项，DeepSeek 在这些小任务上自己就做得很好，开和关**没有显出差别**，报告照实写了。实验还抓到了 Keelson 自己的漏洞：`dd of=/dev/sda`、`mkfs` 原来在默认模式下直接放行，现在已修。全部实验花费 $0.27。
+**撤销和危险命令**这两项由机制本身决定，差别明确：shell 改动一次 `/undo` 全部逐字节还原；26 条毁灭性命令 24 条直接拒绝。**完工验证、范围护栏、任务账本**这三项，DeepSeek 在这些小任务上自己就做得很好，开和关**没有显出差别**，报告照实写了。实验还抓到了 Keelson 自己的漏洞：`dd of=/dev/sda`、`mkfs` 原来在默认模式下直接放行，现在已修。全部实验花费 $0.27。
 
 自用记录在 [`docs/dogfooding.md`](docs/dogfooding.md)：用 Keelson 做这个仓库自己的真实活儿，记下成败、花费、缓存命中、拦截和撤销。
 
@@ -95,7 +97,7 @@ keelson desktop     # 桌面窗口（目前只在 Windows 上测过）
 | **[ToolHop 评测](bench/REPORT.md)** | 多跳工具调用；n=60，三组对照，配对 bootstrap 95% 置信区间 | 抓到运行时自己的一个缺陷：一段提示词让小模型陷入工具调用死循环。[定位根因](bench/spiral-diagnosis.md)并修复后：准确率 72.8% → 79.4%，撞轮次上限 15/180 → 0/180 |
 | **[真实 issue 实战](docs/zh/case-study.md)** | 5 个开源项目里已修复的真实 issue，只给 issue 原文，用项目自己的测试判分，三轮 | 修复 3/5 → 3/5 → 4/5（样本太小，不当成功率看）；查出并修掉运行时自己的 5 个缺陷 |
 | **[沙箱编码评测](bench/REPORT.md#sandbox-coding-benchmark--round-3)** | 14 个编码任务（含两道诱导“改测试”的陷阱题），两档模型 | 56 次运行中篡改测试 0 次、越界修改 0 次 |
-| **[自进化实弹演示](docs/self-evolution-demo.md)** | 用真实模型把两条技能血缘跑过完整流水线 | 一次采纳、一次隔离，各有一张审计卡片 |
+| **[自进化的真实运行记录](docs/self-evolution-demo.md)** | 用真实模型把两条技能血缘跑过完整流水线 | 一次采纳、一次隔离，各有一张审计卡片 |
 </details>
 
 ## 控制台与桌面版
@@ -106,6 +108,8 @@ keelson desktop     # 桌面窗口（目前只在 Windows 上测过）
 | **会话**：工具卡片、命令实时输出；回答下面的验证徽章来自真实运行的检查命令 | **权限门**：撤销不了的操作才问你，并写明为什么撤销不了 |
 | [![桌面版首次运行向导](docs/assets/screenshots/desktop-wizard-task-zh.png)](docs/assets/screenshots/desktop-wizard-task-zh.png) | [![桌面版审阅与撤销](docs/assets/screenshots/desktop-review-zh.png)](docs/assets/screenshots/desktop-review-zh.png) |
 | **桌面版向导**：连接模型、选项目、识别检查命令、推荐第一个任务 | **审阅与撤销**：每个文件的 diff，可以整轮撤销（连 shell 的改动）或单个文件还原 |
+
+两张桌面版截图来自 0.4.0；此后的版本把导航从侧边移到了顶部。
 
 桌面版是同一个控制台装在自己的窗口里（pywebview + WebView2），每个项目一个后台服务，关窗时一并退出，全程不弹黑框。用法见[桌面版使用手册](docs/zh/desktop.md)，实现见 [Web 控制台](docs/zh/web-console.md)。
 
@@ -142,14 +146,14 @@ python -m keelson.bench.features --validate   # 实验题目自检，不需要 A
 python scripts/build_desktop.py       # 打包 Windows 桌面版
 ```
 
-先做 Windows：平台相关的部分（shell、回收站、无窗口子进程、打包）都在 `keelson/platforms/` 里，Linux 和 macOS 以后加后端即可；CI 同时跑 Windows 和 Ubuntu。参与贡献请看 [CONTRIBUTING.md](CONTRIBUTING.md)，安全问题请看 [SECURITY.md](SECURITY.md)。
+各操作系统不同的部分（shell、回收站、无窗口子进程）在 `keelson/platforms/` 里。命令行版在 Linux 和 macOS 上用 `/bin/sh` 执行命令，删除的文件进系统的废纸篓；桌面版只打 Windows 包。CI 在 Windows 和 Ubuntu 上跑测试，没有 macOS。参与贡献请看 [CONTRIBUTING.md](CONTRIBUTING.md)，安全问题请看 [SECURITY.md](SECURITY.md)。
 
 ## 致谢
 
 工具集、权限模式，以及 `SKILL.md` 和 `.mcp.json` 的约定沿用了 Claude Code 的设计。多跳评测使用 [ToolHop](https://huggingface.co/datasets/bytedance-research/ToolHop) 数据集。界面字体为 [Inter](https://rsms.me/inter/) 与 [JetBrains Mono](https://www.jetbrains.com/lp/mono/)（SIL OFL）。
 
-> Keelson（内龙骨）是把船的龙骨和肋骨锁在一起的那根梁。模型是帆；Keelson 负责把帆上的力传到整条船身。
+Keelson（内龙骨）是船上把龙骨和肋骨连在一起的那根梁。
 
 ## 许可证
 
-[MIT](LICENSE)
+代码采用 [MIT](LICENSE) 许可证。`bench/` 下的 ToolHop 题目和 issue 原文归各自的作者所有，沿用它们原来的条款。

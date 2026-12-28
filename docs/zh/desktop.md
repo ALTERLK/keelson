@@ -2,7 +2,7 @@
 
 [English](../desktop.md) | **中文**
 
-这一页从下载讲到撤销，每一步都配了截图。截图是 0.4.0 的真实界面：向导和控制台真的在运行，任务也真的交给了 DeepSeek（`deepseek-v4.1-flash`）。截图里的项目放在演示目录 `E:\demo\pager-demo`，和你电脑上的路径不同。
+这一页从下载讲到撤销，每一步都配了截图。截图是 0.4.0 的真实界面：向导和控制台真的在运行，任务也真的交给了 DeepSeek（`deepseek-v4.1-flash`）。截图里的项目放在演示目录 `E:\demo\pager-demo`，和你电脑上的路径不同。只有下面的权限确认框来自当前源码里的一段录像，那里的导航已从侧边移到顶部。
 
 不想装任何东西、只想先看看？[在线演示](https://alterlk.github.io/keelson/)是同一个控制台的回放模式。
 
@@ -27,6 +27,8 @@
 3. 双击 `Keelson.exe`。
 
 需要 Windows 10 或 11（64 位）。不需要装 Python、Node 或别的运行时；窗口用的是 Windows 自带的 WebView2。
+
+还需要安装 [Git for Windows](https://git-scm.com/downloads/win)：没有它，`/undo` 无法还原 shell 命令改动的文件。
 
 > **第一次运行时 Windows 可能弹出“Windows 已保护你的电脑”。** 安装包没有代码签名证书，SmartScreen 会拦一次。点“更多信息”，再点“仍要运行”。如果不放心，可以先核对 Release 页面上写的 SHA-256：在 PowerShell 里运行 `Get-FileHash .\Keelson-0.4.0-windows-x64.zip`，结果应该和页面上的一致。
 
