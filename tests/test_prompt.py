@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import re
+import time
 from pathlib import Path
 
-from keelson import commands, prompt
+from keelson import commands, memory, prompt
 from keelson.tools import tool_definitions
 
 FIXED = prompt.SYSTEM_PROMPT_TEMPLATE.split("{{")[0]
@@ -42,3 +43,22 @@ def test_it_describes_every_tag_keelson_adds_to_the_conversation():
     added.remove("file")  # inside <keelson-context-files>
     assert "<keelson-" in FIXED
     assert set(re.findall(r"<([a-z_-]+)>", FIXED)) == {tag for tag in added if not tag.startswith("keelson-")}
+
+
+def test_a_memory_written_as_the_prompt_says_is_read_back(in_tmp_cwd):
+    section = memory.build_memory_prompt_section()
+    form = re.search(r"```markdown\n(.+?)```", section, re.DOTALL).group(1)
+    types = re.findall(r"^- (\w+): ", section, re.MULTILINE)
+    assert set(types) == memory.VALID_TYPES
+    for blank, value in {"<short title>": "Release day", "<user, feedback, project or reference>": "project"}.items():
+        assert blank in form
+        form = form.replace(blank, value)
+    (memory.get_memory_dir() / "project_release_day.md").write_text(form, encoding="utf-8")
+    [saved] = memory.list_memories()
+    assert (saved.name, saved.type) == ("Release day", "project")
+    assert saved.description and saved.content
+
+
+def test_only_a_memory_older_than_a_day_carries_a_warning():
+    now, day = time.time() * 1000, 86_400_000
+    assert [bool(memory.memory_freshness_warning(now - age * day)) for age in (0, 1.5, 3)] == [False, False, True]

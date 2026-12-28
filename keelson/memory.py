@@ -199,20 +199,16 @@ def memory_age(mtime_ms: float) -> str:
 
 
 def memory_freshness_warning(mtime_ms: float) -> str:
-    """A note for memories older than a day: the code may have changed since."""
+    """What to add to a memory that is more than a day old."""
     days = max(0, int((time.time() * 1000 - mtime_ms) / 86_400_000))
     if days <= 1:
         return ""
-    return (f"This memory is {days} days old. Memories are point-in-time observations, "
-            "not live state — claims about code behavior may be outdated. "
-            "Verify against current code before asserting as fact.")
+    return "If it is about the code, check it against the current files first: the project may have changed."
 
 
-SELECT_MEMORIES_PROMPT = """You are selecting memories that will be useful to an AI coding assistant as it processes a user's query. You will be given the user's query and a list of available memory files with their filenames and descriptions.
+SELECT_MEMORIES_PROMPT = """A coding agent is about to answer a message from its user. Choose the saved memories it should see first. You get the message and one line per memory file: type, file name, date, description.
 
-Return a JSON object with a "selected_memories" array of filenames for the memories that will clearly be useful (up to 5). Only include memories that you are certain will be helpful based on their name and description.
-- If you are unsure if a memory will be useful, do not include it.
-- If no memories would clearly be useful, return an empty array."""
+Answer with JSON only: {"selected_memories": ["file_name.md"]}. Take at most five, and only files whose description has a clear bearing on the message. If there are none, answer with an empty list."""
 
 
 class RelevantMemory:
@@ -250,7 +246,7 @@ async def select_relevant_memories(
     try:
         text = await side_query(
             SELECT_MEMORIES_PROMPT,
-            f"Query: {query}\n\nAvailable memories:\n{manifest}",
+            f"Message:\n{query}\n\nMemory files:\n{manifest}",
         )
 
         # The reply may have text around the JSON.
@@ -268,11 +264,7 @@ async def select_relevant_memories(
             if len(content.encode()) > MAX_MEMORY_BYTES_PER_FILE:
                 content = content[:MAX_MEMORY_BYTES_PER_FILE] + "\n\n[... truncated, memory file too large ...]"
 
-            freshness = memory_freshness_warning(h.mtime_ms)
-            header_text = (
-                f"{freshness}\n\nMemory: {h.file_path}:" if freshness
-                else f"Memory (saved {memory_age(h.mtime_ms)}): {h.file_path}:"
-            )
+            header_text = f"{h.file_path}, saved {memory_age(h.mtime_ms)}. {memory_freshness_warning(h.mtime_ms)}".rstrip()
             result.append(RelevantMemory(
                 path=h.file_path, content=content,
                 mtime_ms=h.mtime_ms, header=header_text,
@@ -340,42 +332,27 @@ def format_memories_for_injection(memories: list[RelevantMemory]) -> str:
 
 
 def build_memory_prompt_section() -> str:
-    index = load_memory_index()
-    memory_dir = str(get_memory_dir())
+    """The system prompt's part on memories: how they arrive, when and how to save one, and the index."""
+    return f"""# Memory
 
-    return f"""# Memory System
+Facts that should outlast this conversation are kept as Markdown files, one fact per file, in `{get_memory_dir()}`. Keelson adds the ones that fit a user message to that message, in <keelson-memory> tags. The index below lists them; read_file opens one.
 
-You have a persistent, file-based memory system at `{memory_dir}`.
-
-## Memory Types
-- **user**: User's role, preferences, knowledge level
-- **feedback**: Corrections and guidance from the user (include Why + How to apply)
-- **project**: Ongoing work, goals, deadlines, decisions
-- **reference**: Pointers to external resources (URLs, tools, dashboards)
-
-## How to Save Memories
-Use the write_file tool to create a memory file with YAML frontmatter:
+Save a memory when the user asks for it, or tells you something that will still matter in later sessions. Create it in that folder with write_file, as `<type>_<short_name>.md`:
 
 ```markdown
 ---
-name: memory name
-description: one-line description
-type: user|feedback|project|reference
+name: <short title>
+description: <one line; it decides whether this memory is recalled>
+type: <user, feedback, project or reference>
 ---
-Memory content here.
+<the fact, why it matters and when it applies>
 ```
 
-Save to: `{memory_dir}/`
-Filename format: `{{type}}_{{slugified_name}}.md`
+- user: who the user is, what they know and prefer
+- feedback: how the user wants you to work
+- project: goals, decisions and deadlines that the files do not show
+- reference: where to find something outside the project
 
-The MEMORY.md index is auto-updated when you write to the memory directory — do NOT update it manually.
+Do not save what the code, Git or the project instructions already say, nor details of the current task. If a memory turns out to be wrong, correct its file. Keelson writes MEMORY.md itself.
 
-## What NOT to Save
-- Code patterns or architecture (read the code instead)
-- Git history (use git log)
-- Anything already in CLAUDE.md
-- Ephemeral task details
-
-## When to Recall
-When the user asks you to remember or recall, or when prior context seems relevant.
-{chr(10) + "## Current Memory Index" + chr(10) + index if index else chr(10) + "(No memories saved yet.)"}"""
+{load_memory_index() or "Nothing has been saved yet."}"""
