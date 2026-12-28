@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from keelson import safety
+from keelson import effects, safety
 from keelson.platforms import IS_WINDOWS
 
 
@@ -23,6 +23,7 @@ def action(command: str) -> str:
     ("pip install numpy", "/undo 撤不回来", "/undo does not reverse that"),
     ("git push", "发布到远程仓库", "publishes commits to the remote"),
     ("git rebase main", "改写 git 历史", "rewrites git history"),
+    ("terraform apply", "云资源，/undo 撤不回来", "cloud resources; /undo cannot take that back"),
 ])
 def test_the_reason_shown_in_the_confirm_dialog_follows_the_interface_language(ws, monkeypatch, command, zh, en):
     from keelson import i18n
@@ -158,6 +159,132 @@ def test_dangerous_commands_can_only_be_allowed_once(ws, command):
 ])
 def test_ordinary_work_in_the_project_just_runs(ws, command):
     assert action(command) == "allow"
+
+
+# ─── databases, deployments, servers ────────────────────────
+
+@pytest.mark.parametrize(("command", "key"), [
+    ('sqlite3 app.db "INSERT INTO t VALUES (1)"', "sqlite3"),
+    ('sqlite3 app.db "SELECT 1; UPDATE t SET x = 1"', "sqlite3"),
+    ("psql -f schema.sql", "psql"),
+    ("mysql app < dump.sql", "mysql"),
+    ("redis-cli -h localhost SET a 1", "redis-cli SET"),
+    ("pg_restore -d app app.dump", "pg_restore"),
+    ("python manage.py migrate", "manage.py migrate"),
+    ("alembic -c alembic.ini upgrade head", "alembic upgrade"),
+    ("flask db upgrade", "flask db upgrade"),
+    ("bundle exec rails db:migrate", "rails db:migrate"),
+    ("php artisan migrate --force", "artisan migrate"),
+    ("dotnet ef database update", "dotnet ef database update"),
+    ("vercel --prod", "vercel"),
+    ("fly deploy", "fly deploy"),
+    ("terraform -chdir=infra apply -auto-approve", "terraform apply"),
+    ("kubectl -n prod apply -f app.yml", "kubectl apply"),
+    ("kubectl config use-context prod", "kubectl config use-context"),
+    ("helm upgrade app ./chart --version 1.2", "helm upgrade"),
+    ("aws --profile prod s3 cp dist s3://bucket --recursive", "aws s3 cp"),
+    ("gcloud compute instances create web", "gcloud compute instances create"),
+    ("ansible-playbook -i hosts site.yml", "ansible-playbook"),
+    ("rsync -a dist/ user@host:/srv/www", "rsync"),
+    ("docker rm -f web", "docker rm"),
+    ("npm --prefix web run deploy", "npm run deploy"),
+    ("make build deploy ENV=prod", "make deploy"),
+    ("bash -e scripts/deploy.sh prod", "bash scripts/deploy.sh"),
+])
+def test_changing_a_database_a_service_or_a_server_asks(ws, command, key):
+    verdict = safety.assess_shell(command)
+    assert verdict.action == "confirm" and verdict.can_always_allow
+    assert verdict.rule_keys == [key]
+
+
+@pytest.mark.parametrize("command", [
+    'sqlite3 app.db "DROP TABLE t"', 'psql -c "DELETE FROM t"', 'mongosh --eval "db.t.drop()"', "redis-cli FLUSHALL",
+    "dropdb app", "python manage.py flush", "prisma migrate reset", "rails db:drop", "php artisan migrate:fresh",
+    "terraform destroy", "kubectl delete pod web", "helm uninstall app", "aws s3 rm s3://bucket --recursive",
+    "aws ec2 terminate-instances --instance-ids i-1", "az group delete -n app", "docker volume rm data",
+    "docker system prune -af", "docker compose down -v", "npm run db:reset", "uv publish", "docker compose push",
+    "docker buildx build --push -t app .", "python -m twine upload dist/*", "npx semantic-release",
+    'echo "DROP TABLE t" | psql app', "psql app <<'SQL'\nDELETE FROM t;\nSQL",
+    # what an "always allow" for the same command without the option must not cover
+    "terraform apply -destroy", "aws s3 sync dist s3://bucket --delete", "prisma db push --force-reset",
+    "python manage.py migrate app zero", 'kubectl exec db -- psql -c "DROP TABLE t"',
+    'python manage.py shell -c "User.objects.all().delete()"',
+    'docker compose exec web sh -c "alembic upgrade head && dropdb app"',
+    "python -c \"import sqlite3; sqlite3.connect('app.db').execute('DELETE FROM t')\"",
+])
+def test_what_throws_data_away_or_publishes_can_only_be_allowed_once(ws, command):
+    verdict = safety.assess_shell(command)
+    assert verdict.action == "confirm" and not verdict.can_always_allow
+
+
+@pytest.mark.parametrize("command", [
+    'sqlite3 app.db "SELECT count(*) FROM t"', "sqlite3 app.db .tables", 'psql -h localhost -d app -c "\\dt"',
+    'sqlite3 :memory: "CREATE TABLE t (x)"', "redis-cli GET a", "pg_dump app", "python manage.py makemigrations",
+    "sqlite3 app.db \"SELECT * FROM log WHERE action = 'delete'\"", 'mongosh --eval "db.t.find().toArray()"', "az login",
+    "python manage.py migrate --plan", "python manage.py test", "alembic history", "alembic upgrade head --sql",
+    "prisma generate", "rails db:migrate:status", "dotnet publish -c Release", "vercel --version", "wrangler dev",
+    "terraform plan", "terraform init", "kubectl -n prod get pods", "kubectl apply -f app.yml --dry-run=client",
+    "helm template app ./chart", "aws --profile prod s3 ls", "gcloud projects list", "cdk synth",
+    "docker build -t app .", "docker ps", "docker compose up -d", "docker compose down",
+    "docker compose run --rm web pytest", "make build > deploy.log", "./gradlew assembleRelease", "bash -n deploy.sh",
+    "cat deploy.sh", "git add deploy.sh", "grep -rn env deploy.sh", 'echo "terraform apply"', "# terraform apply\nls",
+    "pytest tests/test_deploy.py", "yarn jest deploy", "node --test tests/deploy.test.js", "kubectl exec web -- ls /app",
+    '"--- deploy.sh ---"; cat deploy.sh', "git commit -m 'Explain `terraform apply`'",
+])
+def test_looking_testing_and_building_ask_nothing(ws, command):
+    assert action(command) == "allow"
+
+
+@pytest.mark.parametrize("command", [
+    "python -m alembic upgrade head", "uv run --with psycopg alembic upgrade head", "poetry run alembic upgrade head",
+    "cargo sqlx migrate run", "go run ./cmd/migrate up",
+    "docker compose -f prod.yml exec -T web alembic upgrade head", "docker exec -u app web alembic upgrade head",
+    "DATABASE_URL=x alembic upgrade head", "env A=1 alembic upgrade head", "timeout 60 alembic upgrade head",
+    "pytest -q; if ($?) { alembic upgrade head }", "for i in 1 2; do alembic upgrade head; done",
+    'bash -c "alembic upgrade head"', 'cmd /c "alembic upgrade head"', 'bash -lc "alembic upgrade head"',
+    'docker compose exec web sh -c "cd /app && alembic upgrade head"', "$out = alembic upgrade head",
+    "OUT=$(alembic upgrade head)",
+])
+def test_the_program_is_found_behind_runners_and_launchers(ws, command):
+    verdict = safety.assess_shell(command)
+    assert verdict.action == "confirm" and "can change a database" in verdict.reasons[0]
+
+
+@pytest.mark.parametrize(("windows", "goes_on"), [(True, "`"), (False, "\\")])
+def test_a_command_over_several_lines_is_one_command(ws, monkeypatch, windows, goes_on):
+    monkeypatch.setattr(effects, "IS_WINDOWS", windows)
+    assert action("docker compose down") == "allow"
+    assert not safety.assess_shell(f"docker compose down {goes_on}\n  -v").can_always_allow
+    assert action(f"psql -h localhost {goes_on}\n  -U me {goes_on}\n  -c 'SELECT 1'") == "allow"
+
+
+def test_the_text_of_a_here_document_is_a_command_only_for_a_shell(ws):
+    assert action("cat > notes.md <<'EOF'\nterraform apply\nEOF") == "allow"
+    assert action("@'\nterraform apply\n'@ | Set-Content notes.md") == "allow"
+    assert action("git commit -m \"$(cat <<'EOF'\nRun `terraform apply` (by hand)\nEOF\n)\"") == "allow"
+    assert action("psql app <<EOF\nSELECT 1;\nEOF") == "allow"
+    assert action("bash <<EOF\nterraform apply\nEOF") == "confirm"
+
+
+def test_an_always_allowed_npx_does_not_cover_a_migration(ws):
+    assert safety.assess_shell("npx prisma migrate deploy").rule_keys == ["npx", "prisma migrate deploy"]
+
+
+@pytest.mark.parametrize(("name", "asks"), [
+    ("deploy", True), ("deploy:test", True), ("deployProd", True), ("build-and-deploy", True), ("release", True),
+    ("db:migrate", True), ("db:seed", True), ("db:create", True), ("run-migrations", True), ("drop_tables", True),
+    ("test:deploy", False), ("deploy:dry-run", False), ("migrate:status", False), ("migrate:make", False),
+    ("db:generate", False), ("build:release", False), ("release-notes", False), ("migrate_config", False), ("build", False),
+])
+def test_a_script_is_judged_by_its_name(ws, name, asks):
+    assert (action(f"npm run {name}") == "confirm") is asks
+    assert (action(f"./scripts/{name}.sh") == "confirm") is asks
+
+
+def test_a_program_of_the_project_is_judged_by_its_first_word(ws):
+    assert safety.assess_shell("python cli.py db upgrade").rule_keys == ["python cli.py db upgrade"]
+    assert action("go run . migrate up") == action("flask init-db") == "confirm"
+    assert action("python cli.py serve") == action("./build.sh release") == "allow"
 
 
 def test_compound_commands_are_judged_part_by_part(ws):

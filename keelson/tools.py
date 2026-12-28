@@ -115,7 +115,7 @@ tool_definitions: list[ToolDef] = [
     },
     {
         "name": "run_shell",
-        "description": "Run a command in the shell and return its output: tests, builds, Git and other programs. /undo covers what it changes inside the project. Deleting is refused here: use delete_files. Commands that cannot be undone (installing packages, network access, git push, writing outside the project) are shown to the user first.",
+        "description": "Run a command in the shell and return its output: tests, builds, Git and other programs. /undo covers what it changes inside the project. Deleting is refused here: use delete_files. Commands that cannot be undone (installing packages, network access, git push, changing a database, a deployed service or servers, writing outside the project) are shown to the user first.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -887,8 +887,9 @@ def _publish_tool_output(text: str) -> None:
 # ─── permissions ────────────────────────────────────────────
 #
 # Asked by reversibility, not by tool: what /undo can take back runs without a
-# prompt; what it cannot (packages, network, git push, history rewrites, paths
-# outside the project, MCP and unknown tools) is confirmed with the reason;
+# prompt; what it cannot (packages, network, git push, history rewrites,
+# databases, deployments, servers, paths outside the project, MCP and unknown
+# tools) is confirmed with the reason;
 # what could wreck the machine (deleting from the shell, touching the home
 # folder, a drive root or system folders) is refused in every mode. See
 # keelson/safety.py for the rules and docs/safety.md for the limits.

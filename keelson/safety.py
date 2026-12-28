@@ -20,9 +20,11 @@ Two questions, asked of every file path and every shell command:
    (``;``, ``&&``, ``||``, ``|``, newlines) and judges each one. Deleting from
    the shell is refused outright — ``delete_files`` moves things to the Recycle
    Bin instead. Things ``/undo`` cannot reverse (installing packages, network
-   access, ``git push``, history rewrites, writing outside the project) are
-   confirmed, with the reason. Everything else runs: it only changes files in
-   the project, which the checkpoint taken at the start of the turn covers.
+   access, ``git push``, history rewrites, writing outside the project; for
+   databases, deployments and servers see ``effects.py``) are confirmed, with
+   the reason. Everything else runs: as far as the command line shows, it
+   changes files in the project, which the checkpoint taken at the start of the
+   turn covers, or makes a local commit, which git itself can take back.
 
 This is a guard rail, not a sandbox. A program the command starts (a test
 suite, a build script) can still do anything its user account can; see
@@ -223,6 +225,7 @@ _ELEVATE = {"sudo", "doas", "runas", "su", "gsudo"}
 _KILL = {"kill", "pkill", "killall", "taskkill", "stop-process", "spps", "tskill"}
 _NETWORK = {"curl", "wget", "invoke-webrequest", "iwr", "invoke-restmethod", "irm", "ssh", "scp", "sftp", "ftp",
             "nc", "ncat", "telnet", "start-bitstransfer", "aria2c"}
+_REMOTE_PATH = re.compile(r"(?!-)(?:rsync://|[\w.-]+@[\w.-]+:|[\w.-]{2,}:)")      # host:path, not C:\path
 _INSTALLERS = {
     "pip": {"install", "uninstall", "download"}, "pip3": {"install", "uninstall", "download"},
     "uv": {"add", "remove", "pip", "tool", "sync"}, "poetry": {"add", "remove", "install", "update", "publish"},
@@ -447,7 +450,7 @@ class _Assessor:
         elif head in _INSTALLERS or head in _ALWAYS_INSTALL or (head in ("python", "python3", "py")
                                                                 and words[1:3] == ["-m", "pip"]):
             self._installer(seg, words, head, at)
-        elif head in _NETWORK:
+        elif head in _NETWORK or (head == "rsync" and any(_REMOTE_PATH.match(w) for w in words[at + 1:])):
             self.verdict.need(pick(f"`{seg}` 会联网，/undo 管不到", f"`{seg}` uses the network"), key=head)
         elif head in ("invoke-expression", "iex"):
             self.verdict.need(pick(f"`{seg}` 运行临时拼出来的代码，Keelson 没法事先检查",
@@ -459,7 +462,7 @@ class _Assessor:
             for i, w in enumerate(words[1:], 1):
                 if w.lower() in _SUBSHELLS[head] and i + 1 < len(words):
                     inner = " ".join(words[i + 1:]) if head == "cmd" else words[i + 1]
-                    nested = assess_shell(inner, workspace=self.workspace, cwd=self.cwd)
+                    nested = assess_shell(inner, workspace=self.workspace, cwd=self.cwd, nested=True)
                     if nested.action == "block":
                         self.verdict.refuse(nested.reasons[0])
                     elif nested.action == "confirm":
@@ -549,7 +552,7 @@ class _Assessor:
                                        "not reverse that"), key=f"{head} {sub}".strip())
 
 
-def assess_shell(command: str, *, workspace: Path | None = None, cwd: Path | None = None) -> Verdict:
+def assess_shell(command: str, *, workspace: Path | None = None, cwd: Path | None = None, nested: bool = False) -> Verdict:
     from .platforms.shell import _segments
 
     ws = _real(workspace or Path.cwd())
@@ -562,6 +565,11 @@ def assess_shell(command: str, *, workspace: Path | None = None, cwd: Path | Non
     if verdict.action != "block" and any(_verb(w) in _NETWORK for w in tokens(command)) and re.search(
             r"\|\s*(sh|bash|zsh|iex|invoke-expression|python3?|node)\b", command, re.IGNORECASE):
         verdict.need(pick("下载一段脚本并直接运行", "downloads a script and runs it straight away"), dangerous=True)
+    if verdict.action != "block" and not nested:      # nested: `bash -c "…"`, which effects_of looks into by itself
+        from .effects import EFFECTS, effects_of
+
+        for part, effect in effects_of(command, assessor.local):
+            verdict.need(f"`{part}` " + pick(*EFFECTS[effect.what]), key=effect.key, dangerous=effect.once)
     return verdict
 
 

@@ -11,6 +11,7 @@ import pytest
 
 from keelson import commands, memory, prompt
 from keelson.agent import Agent
+from keelson.safety import assess_shell
 from keelson.subagent import get_sub_agent_config
 from keelson.tools import tool_definitions
 
@@ -38,6 +39,17 @@ def test_it_names_only_tools_and_commands_that_exist():
     assert _snake_case_names(FIXED) - {"node_modules"} <= TOOLS
     slash_commands = set(re.findall(r"(?<!\w)/[a-z]+", FIXED))
     assert slash_commands and slash_commands <= set(commands.names())
+
+
+def test_the_gate_asks_about_what_the_prompt_says_and_about_nothing_else_it_names(in_tmp_cwd):
+    asks = {"installs packages": "pip install x", "uses the network": "curl https://x", "pushes": "git push",
+            "rewrites Git history": "git rebase main", "changes a database": "alembic upgrade head",
+            "a deployed service": "fly deploy", "servers": "kubectl apply -f x.yml", "removes containers": "docker rm x",
+            "writes outside the project": "cp a.txt ~/a.txt", "its name says so": "./deploy.sh"}
+    runs = {"a commit runs without a question": "git commit -m x", "so does a script": "python tasks.py"}
+    assert [said for said in [*asks, *runs] if said not in FIXED] == []
+    assert {command: assess_shell(command).action for command in asks.values()} == dict.fromkeys(asks.values(), "confirm")
+    assert {command: assess_shell(command).action for command in runs.values()} == dict.fromkeys(runs.values(), "allow")
 
 
 def test_it_describes_every_tag_keelson_adds_to_the_conversation():
