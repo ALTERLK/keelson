@@ -6,6 +6,9 @@ Notable changes, newest first. Benchmark figures quoted here are reproduced in
 ## Unreleased
 
 ### Fixed
+- **Memory recall never ran for Chinese messages without spaces.** The check
+  that skips single words such as "continue" looked for a space, so a whole
+  Chinese sentence counted as one word.
 - **Verification found no checks in small projects.** Test files beside the
   code (`test_x.py` next to `x.py`, no `tests/` folder) were not detected, so
   the badge said "no check command". The project root is searched too.

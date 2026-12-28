@@ -298,6 +298,15 @@ class MemoryPrefetch:
         return self.task.done()
 
 
+def _is_single_word(query: str) -> bool:
+    """A reply such as "continue" or "继续" is not worth a model call.
+
+    Chinese and Japanese put no spaces between words, so their characters are counted.
+    """
+    text = query.strip()
+    return not re.search(r"\s", text) and len(re.findall(r"[\u3040-\u30ff\u3400-\u9fff]", text)) < 4
+
+
 def start_memory_prefetch(
     query: str,
     side_query: SideQueryFn,
@@ -306,8 +315,7 @@ def start_memory_prefetch(
 ) -> MemoryPrefetch | None:
     """Start the recall while the main request is prepared. None if there is nothing to recall."""
 
-    # A single word is not worth a model call.
-    if not re.search(r"\s", query.strip()):
+    if _is_single_word(query):
         return None
 
     if session_memory_bytes >= MAX_SESSION_MEMORY_BYTES:
