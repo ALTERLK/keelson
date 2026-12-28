@@ -30,6 +30,12 @@ Notable changes, newest first. Benchmark figures quoted here are reproduced in
 - **Help texts needed a mouse.** They also open with the keyboard and by touch.
 
 ### Changed
+- The system prompt is rewritten, and so are the prompts of the sub-agents, the
+  memory and plan mode texts and the tool descriptions. The fixed part of the
+  system prompt is less than half as long and no longer mentions hooks, which
+  Keelson does not have. Recalled memories arrive in `<keelson-memory>` tags.
+  The published measurements were made with the previous texts, last contained
+  in `a80cb05`, and have not been repeated.
 - The Overview page says what Keelson is, plays a recorded run, lists the
   features and shows how to install it. The guided tour has captions for the
   Recycle Bin, the verify badge and undo.
