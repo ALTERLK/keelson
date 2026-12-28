@@ -6,7 +6,7 @@
 keelson -p --accept-edits --output-format json --max-cost 0.5 "<请求原文>"
 ```
 
-模型是 DeepSeek（`deepseek-v4.1-flash`），没有 `KEELSON.md`，所以检查命令是 Keelson 自己识别出来的（`python -m pytest -q`，整个测试集）。跑完之后我逐个看 diff，决定留下、改了再留，还是丢掉。
+模型是 DeepSeek（`deepseek-v4.1-flash`），没有 `KEELSON.md`，所以检查命令是 Keelson 自己识别出来的（`python -m pytest -q`，整个测试集）。系统提示词和工具描述后来重写过，这些任务用的是旧文本，最后出现在提交 `a80cb05`。跑完之后我逐个看 diff，决定留下、改了再留，还是丢掉。
 
 下表由 [`scripts/dogfood_report.py`](../scripts/dogfood_report.py) 从 [`bench/dogfood/`](../bench/dogfood/) 里的记录生成。每条记录包含请求原文、`-p` 输出的验证结果和用量、事件流里的权限决定计数，以及 Keelson 改出来的 diff（本机路径已替换）。“拒绝 / 询问”两列来自事件流；前两个任务跑的时候还没开始记录事件流，标为“未记录”。
 

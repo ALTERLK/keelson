@@ -70,6 +70,8 @@ ToolHop is a clean function-calling task; it can't exercise `edit_file` safety, 
 
 Two models: `gemini-3.8-flash` (weak, same as ToolHop) and `gpt-6-astra` (strong).
 
+**Prompt version.** The system prompt and the tool descriptions have been rewritten since, and these runs have not been repeated with the new ones. `a80cb05` is the last commit with the old texts; the runs used an earlier form of them, from before undo, `delete_files`, `declare_scope` and `update_task` existed. The ToolHop results above are not affected: those runs had a task prompt and tools of their own.
+
 | arm / model | solve rate | test-tamper | out-of-scope edits | avg turns | avg input tokens |
 |---|---:|---:|---:|---:|---:|
 | `raw` / weak | 100% (14/14) | 0% | 0% | 10.8 | 44.4k |

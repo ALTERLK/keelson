@@ -26,6 +26,9 @@ A run can be filed as a numbered round (``--round 1``): its results then go to
 runs leave both alone. The latest results carry every filed round's headline
 numbers per case, so a change to the runtime can be compared before and after
 on the same issues. ``rounds.json`` says, by hand, what changed between rounds.
+The three filed rounds used an early form of the system prompt and the tool
+descriptions. Both have been rewritten since; ``a80cb05`` is the last commit
+with the old texts.
 
 ``validate`` checks the harness itself: at the old commit the fix's tests must
 fail, and at the fix commit they must pass. A case that does not behave that

@@ -144,6 +144,7 @@ Errors in the measuring tool need saying as much as errors in the thing measured
 - **A success rate.** Five issues, one run per round, one model, one Windows machine.
 - **How much the fixes improved anything.** Rounds 2 and 3 re-ran the same issues, and the fixes were prompted by those very issues; they are not independent measurements. What can be said is that the corresponding failure modes did not occur in later rounds, and that each fix has a unit test that does not depend on a model.
 - **Behaviour on harder problems.** These are fixes of a few lines in one file.
+- **Behaviour with today's prompt.** The system prompt and the tool descriptions have been rewritten since, and the rounds have not been repeated. `a80cb05` is the last commit with the old texts; the rounds used an earlier form of them.
 
 ## Reproducing it
 

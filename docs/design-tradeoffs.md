@@ -110,7 +110,8 @@ a syntax error from an unverified edit; followed up with 3 more reps rather
 than left as n=1 — 3/4 pass with the harness vs 4/4 with raw on that cell. Read
 as an occasional verification-skipping failure mode, not a systematic defect —
 n=4 is too small to separate from noise, but it's the real shape of edit-safety
-risk this benchmark exists to surface. Full numbers: `bench/REPORT.md`.
+risk this benchmark exists to surface. The runs predate the current system
+prompt. Full numbers and the prompt version: `bench/REPORT.md`.
 
 `keelson/bench/fold_fidelity.py` (does a fold keep task-critical facts vs.
 truncation) has the probe extractor but **no runner**; `keelson/skill_gate.py` (a
