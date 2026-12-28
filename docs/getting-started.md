@@ -98,16 +98,18 @@ step with an explanation; click "Continue" to move on. Things to notice:
    and how often the gate allowed, asked or refused. Its *Timing* tab draws the
    turn as a waterfall; nearly all the time is spent waiting for the model.
 
-Then open *Traces* in the side bar and play the others:
+Then open *Traces* in the top bar and play the others:
 
 - **"Deletes go to the Recycle Bin"**: the user asks for a file to be deleted
   with the shell. Shell deletes are refused, so the model uses `delete_files`
   and the file goes to the Recycle Bin.
 - **"/undo covers shell changes"**: the turn changes and creates files only
-  with shell commands. One undo puts everything back.
+  with shell commands. One undo restores the edited file and removes the new
+  ones.
 - **"Only what undo cannot reverse asks"**: the model wants to install a
   package; the runtime stops and asks, saying that /undo can't reverse an
-  install. The user denies it, and the model finds a way that needs no package.
+  install. The user denies it; the model changes nothing and asks how to
+  continue.
 
 ## Step 3: connect a model
 

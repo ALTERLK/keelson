@@ -16,7 +16,7 @@ const sessions = {
   },
   "03-skill-evolution": {
     title: "A skill extracted from feedback",
-    summary: "In the second turn the user gives lasting feedback. The runtime turns it into a skill in the background and applies it to a similar task in the third turn.",
+    summary: "In the second turn the user gives lasting feedback, and the runtime turns it into a skill in the background. The answer in the third turn follows the requested format.",
     requests: [
       "Read wordcount.py and tell me what it does.",
       "From now on, always explain code as a bullet list, one line per point: first the purpose, then the key details.",
@@ -25,12 +25,12 @@ const sessions = {
   },
   "04-undo-shell": {
     title: "/undo covers shell changes",
-    summary: "This turn changes files only through shell commands. It creates a folder and a file, makes a copy and appends to an existing file. One undo restores everything, including the files the shell created.",
+    summary: "This turn changes files only through shell commands. It creates a folder and a file, makes a copy and appends to an existing file. One undo restores the edited file and removes the new ones.",
     requests: ["Use only shell commands, not the file editing tools, and do three things: create a build folder with a report.txt that contains the number of lines in stats.py; copy stats.py to stats_backup.py; append the comment `# reviewed` to stats.py. Then list the changes."],
   },
   "05-ask-irreversible": {
     title: "Only what undo cannot reverse asks",
-    summary: "Installing a package changes the environment outside the project, and /undo cannot take that back. The runtime stops and asks, with the reason. After the user refuses, the model finds a way that needs no package.",
+    summary: "Installing a package changes the environment outside the project, and /undo cannot take that back. The runtime stops and asks, with the reason. After the user refuses, the model changes nothing and asks how to continue.",
     requests: ["Install numpy in this environment with pip, then change average in stats.py to use numpy.mean."],
   },
 };

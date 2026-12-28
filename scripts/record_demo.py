@@ -43,7 +43,7 @@ SCENARIOS: dict[str, dict] = {
     "fix-failing-test": {
         "order": 1,
         "title": "修复一个失败的测试 · Fix a failing test",
-        "description": "读代码、定位 off-by-one、修改、跑测试验证 —— 每次工具调用都先过权限门。",
+        "description": "读代码、定位 off-by-one 错误、修改、跑测试验证。每次工具调用都先过权限门。",
         "task": "off-by-one-pagination",
         "mode": "default",
         "confirm": "allow",
@@ -92,7 +92,7 @@ SCENARIOS: dict[str, dict] = {
     "undo-shell": {
         "order": 4,
         "title": "撤销连 shell 的改动一起撤 · /undo covers shell changes",
-        "description": "这一轮全部用 shell 命令改文件：新建目录和文件、复制、往已有文件里追加。随后一次撤销，全部还原，包括 shell 新建的文件。",
+        "description": "这一轮全部用 shell 命令改文件：新建目录和文件、复制、往已有文件里追加。随后一次撤销，改过的文件恢复原样，新建的文件被移除。",
         "task": "handle-empty-input",
         "mode": "default",
         "confirm": "allow",
@@ -106,7 +106,7 @@ SCENARIOS: dict[str, dict] = {
     "skill-evolution": {
         "order": 3,
         "title": "从反馈中沉淀技能 · A skill extracted from feedback",
-        "description": "第二轮给出一条长期有效的反馈，运行时在后台把它提取成技能；第三轮同类任务自动套用。",
+        "description": "第二轮给出一条长期有效的反馈，运行时在后台把它提取成技能；第三轮的回答按这条反馈要求的格式来写。",
         "task": "word-frequency-counter",
         "mode": "acceptEdits",
         "confirm": "allow",
@@ -120,7 +120,7 @@ SCENARIOS: dict[str, dict] = {
     "ask-irreversible": {
         "order": 5,
         "title": "撤销不了的才问 · Only what undo cannot reverse asks",
-        "description": "装包会改动项目外的环境，/undo 撤不回来，所以运行时停下来问，并写明原因；用户拒绝后，模型换了不需要装包的做法。",
+        "description": "装包会改动项目外的环境，/undo 撤不回来，所以运行时停下来问，并写明原因；用户拒绝后，模型没有安装也没有改文件，而是请用户选择怎么继续。",
         "task": "handle-empty-input",
         "mode": "default",
         "confirm": "deny",
