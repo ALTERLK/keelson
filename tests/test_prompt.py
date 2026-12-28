@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import re
 import time
 from pathlib import Path
@@ -9,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from keelson import commands, memory, prompt
+from keelson.agent import Agent
 from keelson.subagent import get_sub_agent_config
 from keelson.tools import tool_definitions
 
@@ -72,3 +74,34 @@ def test_a_sub_agent_prompt_names_only_tools_the_sub_agent_has(agent_type, in_tm
     config = get_sub_agent_config(agent_type)
     named = _snake_case_names(config["system_prompt"])
     assert named and named <= {tool["name"] for tool in config["tools"]}
+
+
+def _agent(mode: str) -> Agent:
+    return Agent(permission_mode=mode, api_base="https://x/v1", api_key="k")
+
+
+def test_the_plan_mode_text_names_the_plan_file_and_real_tools(in_tmp_cwd):
+    agent = _agent("plan")
+    text = agent._system_prompt.removeprefix(agent._base_system_prompt)
+    assert text and agent._plan_file_path in text
+    assert _snake_case_names(text.replace(agent._plan_file_path, "")) <= TOOLS
+    assert not [line for line in text.splitlines() if line.startswith(" ")]
+
+
+@pytest.mark.parametrize("choice, mode, expected", [
+    ({"choice": "keep-planning", "feedback": "smaller steps"}, "plan", "smaller steps"),
+    ({"choice": "execute"}, "acceptEdits", "1. Rename foo"),
+    ({"choice": "clear-and-execute"}, "acceptEdits", "1. Rename foo"),
+    ({"choice": "manual-execute"}, "default", "1. Rename foo"),
+])
+def test_the_answer_to_a_plan_reaches_the_model(choice, mode, expected, in_tmp_cwd):
+    agent = _agent("default")
+    agent.set_plan_approval_fn(lambda plan: choice)
+
+    async def plan_and_ask() -> str:
+        await agent._execute_plan_mode_tool("enter_plan_mode")
+        Path(agent._plan_file_path).write_text("1. Rename foo", encoding="utf-8")
+        return await agent._execute_plan_mode_tool("exit_plan_mode")
+
+    assert expected in asyncio.run(plan_and_ask())
+    assert agent.permission_mode == mode

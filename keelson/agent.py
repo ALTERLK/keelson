@@ -386,23 +386,15 @@ class Agent:
     def _build_plan_mode_prompt(self) -> str:
         return f"""
 
-    # Plan Mode Active
+# Plan mode
 
-    Plan mode is active. You MUST NOT make any edits (except the plan file below), run non-readonly tools, or make any changes to the system.
+Plan mode is on. You work out a plan, the user approves it, and only then do you change anything. Until then Keelson refuses shell commands and every edit except to the plan file.
 
-    ## Plan File: {self._plan_file_path}
-    Write your plan incrementally to this file using write_file or edit_file. This is the ONLY file you are allowed to edit.
+Plan file: {self._plan_file_path}
 
-    ## Workflow
-    1. **Explore**: Read code to understand the task. Use read_file, list_files, grep_search.
-    2. **Design**: Design your implementation approach. Use the agent tool with type="plan" if the task is complex.
-    3. **Write Plan**: Write a structured plan to the plan file including:
-       - **Context**: Why this change is needed
-       - **Steps**: Implementation steps with critical file paths
-       - **Verification**: How to test the changes
-    4. **Exit**: Call exit_plan_mode when your plan is ready for user review.
-
-    IMPORTANT: When your plan is complete, you MUST call exit_plan_mode. Do NOT ask the user to approve — exit_plan_mode handles that."""
+1. Read the code the request touches with read_file, list_files and grep_search. If that is a lot, let an agent of type "plan" do the reading.
+2. Write the plan to the plan file with write_file: what changes and why, the steps with the files each one touches, how to check the result, and what the user has to decide.
+3. Call exit_plan_mode; if it is not among your tools yet, load it with tool_search. It shows the user the plan and asks for approval, so do not ask for that in your reply."""
 
     @property
     def is_processing(self)->bool:
@@ -2091,7 +2083,8 @@ class Agent:
             if self.use_openai and self._openai_messages:
                 self._openai_messages[0]["content"] = self._system_prompt
             print_info("Entered plan mode (read-only). Plan file: " + self._plan_file_path)
-            return f"Entered plan mode. You are now in read-only mode.\n\nYour plan file: {self._plan_file_path}\nWrite your plan to this file. This is the only file you can edit.\n\nWhen your plan is complete, call exit_plan_mode."
+            return (f"Plan mode is on. Plan file: {self._plan_file_path}\n"
+                    "Nothing else can be changed until the user has approved the plan. Call exit_plan_mode when it is ready.")
         if name == "exit_plan_mode":
             if self.permission_mode != "plan":
                 return "Not in plan mode."
@@ -2108,12 +2101,9 @@ class Agent:
                 choice = result.get("choice", "manual-execute")
 
                 if choice =="keep-planning":
-                    feedback = result.get("feedback") or "Please revise the plan."
-                    return (
-                        f"User rejected the plan and wants to keep planning.\n\n"
-                        f"User feedback: {feedback}\n\n"
-                        f"Please revise your plan based on this feedback. When done, call exit_plan_mode again."
-                    )
+                    feedback = result.get("feedback") or "none"
+                    return (f"The user has not approved the plan. Their comment: {feedback}\n"
+                            "Change the plan file and call exit_plan_mode again.")
 
                 if choice == "clear-and-execute":
                     target_mode = "acceptEdits"
@@ -2134,18 +2124,11 @@ class Agent:
                     self._clear_history_keep_system()
                     self._context_cleared = True
                     print_info(f"Plan approved. Context cleared, executing in {target_mode} mode.")
-                    return (
-                        f"User approved the plan. Context was cleared. Permission mode: {target_mode}\n\n"
-                        f"Plan file: {saved_plan_path}\n\n"
-                        f"## Approved Plan:\n{plan_content}\n\n"
-                        f"Proceed with implementation."
-                    )
+                    return ("The user approved the plan below; carry it out. The conversation so far has been removed. "
+                            f"Permission mode: {target_mode}. Plan file: {saved_plan_path}\n\n{plan_content}")
                 print_info(f"Plan approved. Executing in {target_mode} mode.")
-                return (
-                    f"User approved the plan. Permission mode: {target_mode}\n\n"
-                    f"## Approved Plan:\n{plan_content}\n\n"
-                    f"Proceed with implementation."
-                )
+                return (f"The user approved the plan below; carry it out. Permission mode: {target_mode}.\n\n"
+                        f"{plan_content}")
             # Nobody to ask, for example in a sub-agent.
             self.permission_mode = self._pre_plan_mode or "default"
             self._pre_plan_mode = None
@@ -2155,7 +2138,7 @@ class Agent:
                 self._openai_messages[0]["content"] = self._system_prompt
 
             print_info("Exited plan mode. Restored to " + self.permission_mode + " mode.")
-            return f"Exited plan mode. Permission mode restored to: {self.permission_mode}\n\n## Your Plan:\n{plan_content}"
+            return f"Plan mode is off. Permission mode: {self.permission_mode}. The plan:\n\n{plan_content}"
 
         return f"Unknown plan mode tool: {name}"
 
