@@ -19,17 +19,25 @@ Notable changes, newest first. Benchmark figures quoted here are reproduced in
   Refusal messages to the model stay English.
 - **Markdown tables in answers were shown as raw pipes** in the console; GFM
   tables are now rendered (cells escaped like the rest of model output).
+- **English replays of the Chinese sessions mixed both languages.** The
+  verification, undo and permission lines are now written in the interface's
+  language from the event's fields, and each Chinese answer has a short English
+  summary. The descriptions of recordings 03, 04 and 05 say what really happens
+  in them.
+- **Help texts needed a mouse.** They also open with the keyboard and by touch.
 
 ### Changed
-- The Overview page and the guided tour describe 0.4: the five safeguards in
-  the order *learns your ways, checks its own work, stays out of trouble,
-  keeps your rules, takes it all back*; tour captions for the Recycle Bin,
-  the verify badge and undo.
+- The Overview page says what Keelson is, plays a recorded run, lists the
+  features and shows how to install it. The guided tour has captions for the
+  Recycle Bin, the verify badge and undo.
+- No text in the console is smaller than 12 px, and charts are drawn at the
+  width they get, so they stay readable on a phone.
 - Demo traces re-recorded with DeepSeek: the failing-test fix now ends
   verified; the deletion demo shows the model going to `delete_files` and the
   Recycle Bin; two new traces, `/undo` after shell changes and a confirm for a
   package install (denied).
-- Screenshots and the replay GIF regenerated from the 0.4 console.
+- The replay GIF and the console screenshots in the READMEs show the current
+  console; unused screenshots were removed.
 - Getting started, the security policy, the architecture pages and the
   package description updated for 0.4 (reversibility-based gate, the key in
   `~/.keelson/config.env`, checkpoints, verification, ledger, scope, the
