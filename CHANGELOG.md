@@ -6,6 +6,11 @@ Notable changes, newest first. Benchmark figures quoted here are reproduced in
 ## Unreleased
 
 ### Fixed
+- **Database, deploy and infrastructure commands ran without a question,**
+  although the safety page said that the gate asks about everything `/undo`
+  cannot reverse. `alembic upgrade`, `npm run deploy`, `terraform apply`,
+  `docker rm` and the like now ask first. Commands that only look and a plain
+  `git commit` still run, and the pages say so.
 - **Memory recall never ran for Chinese messages without spaces.** The check
   that skips single words such as "continue" looked for a space, so a whole
   Chinese sentence counted as one word.
