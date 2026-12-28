@@ -85,12 +85,6 @@ class McpConnection:
         req_id = self._next_id
         self._next_id += 1
 
-        # {
-        #   "jsonrpc": "2.0",
-        #   "id": 1,
-        #   "method": "...",
-        #   "params": {...}
-        # }
         msg = json.dumps({"jsonrpc": "2.0", "id": req_id, "method": method, "params": params or {}})
         self._process.stdin.write((msg + "\n").encode())
         await self._process.stdin.drain()
@@ -258,8 +252,6 @@ class McpManager:
         try:
             raw = json.loads(path.read_text(encoding="utf-8"))
             # Either {"mcpServers": {name: {...}}} or {name: {...}}.
-            # 1. {"mcpServers": {"name": {...}}}
-            # 2. {"name": {...}}
             servers = raw.get("mcpServers", raw)
             for name, config in servers.items():
                 if isinstance(config, dict) and "command" in config:
