@@ -78,8 +78,8 @@ loop guard never had to fire post-fix — the prompt fix alone was sufficient; i
 stays as a backstop for prompts this bench didn't test. Full writeup and numbers:
 `bench/REPORT.md`, `bench/spiral-diagnosis.md`.
 
-`skill_v1` − `no_skill` remains a clean null post-fix (−1.1%, CI crosses 0): the
-skill is inert once the harness itself isn't malfunctioning.
+`skill_v1` − `no_skill` is −1.1% after the fix, with a CI that includes zero: these
+runs do not settle whether the skill helps or hurts once the harness itself works.
 
 `skill_evolved` is **not a distinct arm on ToolHop**: `skill_evolved_probe.py`
 drove the real evolution entry point over 12 train transcripts and extracted **0

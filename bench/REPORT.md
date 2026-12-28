@@ -58,7 +58,7 @@ Every arm is 0 at 6–7 hops — the chain outgrows `gemini-3.8-flash` regardles
 
 ## `skill_v1` reading (unchanged from round 1)
 
-`skill_v1` − `no_skill` is a clean null (−1.1%, CI crosses 0). A generic "chain your tools" skill neither helps nor hurts a model that already chains once the harness itself isn't malfunctioning.
+`skill_v1` − `no_skill` is −1.1% with a 95% CI of [−3.6%, +0.6%]. The interval includes zero, so these runs do not settle whether a generic "chain your tools" skill helps or hurts a model that already chains.
 
 ## `skill_evolved` — not a distinct arm on this dataset
 
