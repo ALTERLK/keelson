@@ -3,7 +3,7 @@
 import { getJSON } from "../api.js";
 import { clear, h, svg } from "../dom.js";
 import { highlight } from "../highlight.js";
-import { getLang, t } from "../i18n.js";
+import { getLang, plural, t } from "../i18n.js";
 import { featured, inspectTrace } from "../runData.js";
 import { loadReplay, session } from "../session.js";
 import { attempt } from "../toast.js";
@@ -149,7 +149,7 @@ const keyEvents = new Set(["tool_call", "tool_result", "permission", "confirm_re
 
 // A mark is a recorded event. Buttons occupy the time nearest each of the
 // four stops, while the arrow controls can resolve stops milliseconds apart.
-function eventTrack(data, segments, labels, seek) {
+function eventTrack(data, segments, labels, precision, seek) {
   const duration = data.duration || 1;
   const position = (event) => Math.max(0, Math.min(1, event.t / duration));
   const ends = data.stops.map((stop, i) => {
@@ -158,7 +158,7 @@ function eventTrack(data, segments, labels, seek) {
   });
   segments.forEach((segment, i) => {
     segment.style.width = (ends[i] - (ends[i - 1] || 0)) * 100 + "%";
-    segment.title = labels[i] + " · " + data.stops[i].t + " s";
+    segment.title = labels[i] + " · " + data.stops[i].t.toFixed(precision) + " s";
   });
   const ticks = svg("svg", { viewBox: "0 0 800 32", preserveAspectRatio: "none", "aria-hidden": "true" });
   for (const event of data.events) {
@@ -201,7 +201,7 @@ function eventLog(host, id, events, selected) {
     clear(list).append(...rows.map((event) => {
       const { t, type, data } = event;
       return h("details", { "aria-current": event === selected ? "step" : null },
-        h("summary", {}, h("time", {}, t.toFixed(3) + "s"), h("span", {}, type),
+        h("summary", {}, h("time", {}, t.toFixed(3) + " s"), h("span", {}, type),
           h("small", {}, [data.name, data.action || data.phase || data.choice].filter(Boolean).join(" · ")),
           event === selected ? h("b", {}, text("current")) : null),
         h("pre", {}, JSON.stringify(data, null, 2)));
@@ -231,9 +231,9 @@ function controls(example, data, initialStep, save) {
   const steps = data.stops.map((event, i) => button("ri-step", { onclick: () => seek(i) },
     h("i", {}, icon(info.icons[i])),
     h("span", {}, labels[i], h("small", {}, info.details[i])),
-    h("time", {}, event.t.toFixed(precision) + "s")));
+    h("time", {}, event.t.toFixed(precision) + " s")));
   const segments = labels.map((label, i) => button("", { "aria-label": label, onclick: () => seek(i) }));
-  const track = eventTrack(data, segments, labels, seek);
+  const track = eventTrack(data, segments, labels, precision, seek);
   const timestamp = h("time", { class: "ri-clock" });
   const pane = h("section", { class: "ri-pane" });
   const play = button("btn primary ri-play", { onclick: toggle });
@@ -246,7 +246,7 @@ function controls(example, data, initialStep, save) {
         h("div", { class: "ri-heading", title: text("timing") },
           h("strong", {}, icon("branch"), text("timeline")), h("span", {}, `${data.duration.toFixed(2)} s`)),
         h("div", { class: "ri-steps", role: "group", "aria-label": text("timeline") }, steps),
-        h("div", { class: "ri-meta" }, h("span", {}, `${data.tools} ${t("traces.tools")}`), h("span", {}, data.meta.model))),
+        h("div", { class: "ri-meta" }, h("span", {}, plural("traces.tools", data.tools)), h("span", {}, data.meta.model))),
       pane),
     h("div", { class: "ri-player" }, play, timestamp, track.strip,
       h("div", { class: "ri-arrows" }, prev, pos, next)),

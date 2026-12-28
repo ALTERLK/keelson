@@ -201,7 +201,7 @@ setCommands(() => {
     .map((route) => ({ label: t(`nav.${route}`), hint: t("palette.go"), run: go(route) }));
   for (const trace of session.traces) {
     commands.push({
-      label: titleOf(trace), hint: t("palette.replay"),
+      label: titleOf(trace).replaceAll("`", ""), hint: t("palette.replay"),
       run: async () => { await loadReplay(trace.id, { guided: true }); location.hash = "#/console"; },
     });
   }

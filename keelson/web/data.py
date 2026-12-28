@@ -133,8 +133,9 @@ def bench_overview() -> dict[str, Any]:
 
 
 def _unified(old: str, new: str, old_label: str, new_label: str) -> str:
-    return "".join(difflib.unified_diff(
-        old.splitlines(keepends=True), new.splitlines(keepends=True), fromfile=old_label, tofile=new_label,
+    # Without line ends: a last line that has none would otherwise run into the next one.
+    return "\n".join(difflib.unified_diff(
+        old.splitlines(), new.splitlines(), fromfile=old_label, tofile=new_label, lineterm="",
     ))
 
 

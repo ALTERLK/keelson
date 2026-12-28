@@ -26,6 +26,11 @@ function append(el, children) {
   }
 }
 
+/** Text with `code spans`, as an array of nodes. */
+export function rich(text) {
+  return String(text || "").split("`").map((part, i) => (i % 2 ? h("code", {}, part) : part));
+}
+
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 export function svg(tag, attrs, ...children) {
@@ -65,9 +70,10 @@ export function fmtPct(x, digits = 1) {
 
 export function fmtDuration(seconds) {
   if (seconds === null || seconds === undefined) return "";
-  if (seconds < 1) return Math.round(seconds * 1000) + "ms";
-  if (seconds < 60) return seconds.toFixed(1) + "s";
-  return Math.floor(seconds / 60) + "m " + Math.round(seconds % 60) + "s";
+  if (seconds < 1) return Math.round(seconds * 1000) + " ms";
+  if (seconds < 59.95) return seconds.toFixed(1) + " s";
+  const whole = Math.round(seconds);
+  return Math.floor(whole / 60) + " min " + (whole % 60) + " s";
 }
 
 // One shared tooltip, driven by a `data-tip` attribute on any element.

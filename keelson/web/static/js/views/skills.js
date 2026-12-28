@@ -29,7 +29,7 @@ function gateTable(gate) {
 function stepBlock(step, index) {
   return h("div", { class: "evo-round" },
     h("div", { class: "evo-round-head" },
-      h("span", { class: "evo-round-no" }, `${t("skills.round")} ${index + 1}`),
+      h("span", { class: "evo-round-no" }, t("skills.round").replace("{n}", index + 1)),
       h("code", {}, step.action),
       step.version ? h("span", { class: "muted" }, `→ v${step.version}`) : null),
     h("div", { class: "evo-steps" },

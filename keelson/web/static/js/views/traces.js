@@ -1,7 +1,7 @@
 // Traces view: pick a recorded run and replay it in the console.
 
-import { fmtDuration, h } from "../dom.js";
-import { t } from "../i18n.js";
+import { fmtDuration, h, rich } from "../dom.js";
+import { plural, t } from "../i18n.js";
 import { summaryOf, titleOf } from "../recordings.js";
 import { loadReplay, session } from "../session.js";
 
@@ -13,12 +13,12 @@ async function open(traceId, guided) {
 function card(trace) {
   return h("article", { class: "card trace" },
     h("div", { class: "trace-main" },
-      h("h2", {}, titleOf(trace)),
-      trace.description ? h("p", { class: "card-note" }, summaryOf(trace)) : null,
+      h("h2", {}, rich(titleOf(trace))),
+      trace.description ? h("p", { class: "card-note" }, rich(summaryOf(trace))) : null,
       h("div", { class: "trace-meta" },
         trace.model ? h("span", { class: "chip" }, trace.model) : null,
-        h("span", {}, `${trace.events} ${t("traces.events")}`),
-        h("span", {}, `${trace.tool_calls} ${t("traces.tools")}`),
+        h("span", {}, plural("traces.events", trace.events)),
+        h("span", {}, plural("traces.tools", trace.tool_calls)),
         h("span", {}, fmtDuration(trace.duration_s)),
         trace.recorded_at ? h("span", {}, trace.recorded_at.slice(0, 10)) : null)),
     h("div", { class: "trace-actions" },

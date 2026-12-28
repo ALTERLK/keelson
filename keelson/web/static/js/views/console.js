@@ -259,7 +259,7 @@ export function mount(root) {
           h("span", { class: "chip brand" }, t(past ? "sessions.viewing" : "console.replayOf")),
           shipped
             ? h("select", { class: "select", "aria-label": t("nav.traces"), onchange: (e) => loadReplay(e.target.value, { guided: session.guided }) },
-                session.traces.map((trace) => h("option", { value: trace.id, selected: trace.id === session.traceId }, titleOf(trace))))
+                session.traces.map((trace) => h("option", { value: trace.id, selected: trace.id === session.traceId }, titleOf(trace).replaceAll("`", ""))))
             : h("span", { class: "replay-title" }, session.traceMeta.title || past?.title || session.traceId),
           session.traceMeta.model ? h("span", { class: "muted small" }, session.traceMeta.model) : null,
           past?.resumable ? h("button", { type: "button", class: "btn primary", onclick: () => attempt(() => newSession(past.id)) }, t("sessions.resume")) : null,
@@ -402,7 +402,7 @@ export function mount(root) {
         const length = Math.max(0.001, end - begin);
         return h("section", { class: "panel" },
           h("div", { class: "perf-head" },
-            h("strong", {}, `${t("perf.turn")} ${turn + 1}`),
+            h("strong", {}, t("perf.turn").replace("{n}", turn + 1)),
             h("span", { class: "muted" }, fmtDuration(length))),
           h("div", { class: "perf-split" }, ["model", "tool", "wait"].filter((kind) => totals[kind] > 0).map((kind) =>
             h("div", { class: `perf-part kind-${kind}`, style: `flex-grow:${totals[kind]}`, "data-tip": `${t(`perf.${kind}`)} · ${fmtDuration(totals[kind])}` }))),

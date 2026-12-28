@@ -2,7 +2,7 @@
 // The numbers come from bench/casestudy/results.json, written by the runner.
 
 import { getJSON } from "../api.js";
-import { clear, fmtCount, fmtDuration, h } from "../dom.js";
+import { clear, fmtCount, fmtDuration, h, rich } from "../dom.js";
 import { getLang, t } from "../i18n.js";
 import { loadReplay } from "../session.js";
 import { diffView } from "../toolview.js";
@@ -10,11 +10,6 @@ import { diffView } from "../toolview.js";
 function local(entry) {
   if (!entry || typeof entry === "string") return entry || "";
   return entry[getLang()] ?? entry.en ?? "";
-}
-
-// Text with `code spans`, as an array of nodes.
-function rich(text) {
-  return String(text || "").split("`").map((part, i) => (i % 2 ? h("code", {}, part) : part));
 }
 
 function tile(label, value, detail) {
@@ -40,7 +35,8 @@ function roundsCard(study) {
     ...numbers.map((n) => ({ n, pick: (c) => c.earlier.find((e) => e.round === n) })),
     { n: study.round, pick: (c) => c },
   ];
-  const cost = (calls, tokens) => h("span", { class: "round-cost" }, `${calls} ${t("cases.rounds.calls")} · ${fmtCount(tokens)}`);
+  const cost = (calls, tokens) => h("span", { class: "round-cost" },
+    t("cases.rounds.cost").replace("{calls}", calls).replace("{tokens}", fmtCount(tokens)));
   const cell = (run) => (run
     ? h("td", {}, verdict(run.resolved), cost(run.model_calls ?? "—", run.input_tokens || 0))
     : h("td", { class: "muted" }, "—"));
@@ -62,7 +58,7 @@ function roundsCard(study) {
           h("tr", { class: "total" }, h("td", {}, t("cases.rounds.total")),
             columns.map((col) => total(cases.map(col.pick).filter(Boolean))))))),
     h("ol", { class: "method rounds-log" }, columns.map((col) => h("li", {},
-      h("strong", {}, local(info(col.n)?.label) || label(col.n)), " — ", rich(local(info(col.n)?.change))))),
+      h("strong", {}, (local(info(col.n)?.label) || label(col.n)) + t("common.colon")), rich(local(info(col.n)?.change))))),
     h("p", { class: "card-note" }, t("cases.rounds.caveat")));
 }
 
@@ -73,7 +69,7 @@ function caseCard(item, study) {
     h("div", { class: "case-head" },
       h("div", {},
         h("div", { class: "case-project" }, `${item.project} #${item.issue}`),
-        h("h2", {}, item.title)),
+        h("h2", {}, rich(item.title))),
       h("span", { class: `chip ${item.resolved ? "ok" : "bad"}` }, t(item.resolved ? "cases.pass" : "cases.fail"))),
     h("p", { class: "card-note" }, rich(local(item.summary))),
     h("div", { class: "case-meta" },
@@ -83,7 +79,7 @@ function caseCard(item, study) {
       h("span", {}, `${t("cases.tools")} ${item.tool_calls ?? "—"}`),
       h("span", {}, `${t("cases.col.tokens")} ${fmtCount(item.input_tokens || 0)}`),
       h("span", {}, `${t("cases.col.time")} ${fmtDuration(item.wall_time_s || 0)}`)),
-    local(item.notes) ? h("p", { class: "case-notes" }, h("strong", {}, t("cases.notes") + " — "), rich(local(item.notes))) : null,
+    local(item.notes) ? h("p", { class: "case-notes" }, h("strong", {}, t("cases.notes") + t("common.colon")), rich(local(item.notes))) : null,
     h("details", { class: "case-diffs" },
       h("summary", {}, t("cases.compare")),
       h("div", { class: "cards-2" },
@@ -127,7 +123,8 @@ export function mount(root) {
     page.append(h("section", { class: "card" },
       h("h2", {}, t("cases.method.title")),
       h("ol", { class: "method" }, ["cases.method.1", "cases.method.2", "cases.method.3"].map((key) => h("li", {}, t(key)))),
-      h("p", { class: "card-note" }, `${t("cases.method.note")} ${study.permission_mode} · max ${study.max_turns} · ${study.generated}`)));
+      h("p", { class: "card-note" }, t("cases.method.note").replace("{date}", study.generated)
+        .replace("{mode}", study.permission_mode).replace("{turns}", study.max_turns))));
 
     const rounds = roundsCard(study);
     if (rounds) page.append(rounds);
