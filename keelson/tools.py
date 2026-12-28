@@ -39,7 +39,7 @@ tool_definitions: list[ToolDef] = [
         "input_schema": {
             "type": "object",
             "properties": {
-                "file_path": {"type": "string", "description": "The path to the file to read"},
+                "file_path": {"type": "string", "description": "Path of the file"},
                 "offset": {"type": "integer", "description": "Line number to start from (1-based). Default 1."},
                 "limit": {"type": "integer", "description": "How many lines to return. Default 2000."},
             },
@@ -48,26 +48,26 @@ tool_definitions: list[ToolDef] = [
     },
     {
         "name": "write_file",
-        "description": "Write content to a file. Creates the file if it doesn't exist, overwrites if it does.",
+        "description": "Create a file, or replace the whole content of an existing one. An existing file must have been read first; its encoding and line endings are kept.",
         "input_schema": {
             "type": "object",
             "properties": {
-                "file_path": {"type": "string", "description": "The path to the file to write"},
-                "content": {"type": "string", "description": "The content to write to the file"},
+                "file_path": {"type": "string", "description": "Path of the file"},
+                "content": {"type": "string", "description": "The complete new content"},
             },
             "required": ["file_path", "content"],
         },
     },
     {
         "name": "edit_file",
-        "description": "Edit a file by replacing an exact string match with new content. The old_string must match exactly (including whitespace and indentation) and be unique unless replace_all is true. The file's encoding and line endings are kept.",
+        "description": "Replace one passage of a file. old_string is copied from the file with its whitespace and indentation, and has to occur exactly once unless replace_all is true. The file must have been read first; its encoding and line endings are kept.",
         "input_schema": {
             "type": "object",
             "properties": {
-                "file_path": {"type": "string", "description": "The path to the file to edit"},
-                "old_string": {"type": "string", "description": "The exact string to find and replace"},
-                "new_string": {"type": "string", "description": "The string to replace it with"},
-                "replace_all": {"type": "boolean", "description": "Replace every occurrence instead of requiring a unique match. Default false."},
+                "file_path": {"type": "string", "description": "Path of the file"},
+                "old_string": {"type": "string", "description": "The passage to replace, as it is in the file"},
+                "new_string": {"type": "string", "description": "The text to put in its place"},
+                "replace_all": {"type": "boolean", "description": "Replace all occurrences. Default false."},
             },
             "required": ["file_path", "old_string", "new_string"],
         },
@@ -93,8 +93,8 @@ tool_definitions: list[ToolDef] = [
         "input_schema": {
             "type": "object",
             "properties": {
-                "pattern": {"type": "string", "description": 'Glob pattern to match files (e.g., "**/*.ts", "src/**/*")'},
-                "path": {"type": "string", "description": "Base directory to search from. Defaults to current directory."},
+                "pattern": {"type": "string", "description": 'For example "src/**/*.py"'},
+                "path": {"type": "string", "description": "Folder to search in. Default: the working folder."},
             },
             "required": ["pattern"],
         },
@@ -105,9 +105,9 @@ tool_definitions: list[ToolDef] = [
         "input_schema": {
             "type": "object",
             "properties": {
-                "pattern": {"type": "string", "description": "The regex pattern to search for"},
-                "path": {"type": "string", "description": "Directory or file to search in. Defaults to current directory."},
-                "include": {"type": "string", "description": 'File glob pattern to include (e.g., "*.ts", "*.{ts,tsx}", "src/**/*.py")'},
+                "pattern": {"type": "string", "description": "Regular expression"},
+                "path": {"type": "string", "description": "File or folder to search in. Default: the working folder."},
+                "include": {"type": "string", "description": 'Only files that match this glob, for example "*.{ts,tsx}"'},
                 "case_insensitive": {"type": "boolean", "description": "Ignore case. Default false."},
             },
             "required": ["pattern"],
@@ -115,24 +115,24 @@ tool_definitions: list[ToolDef] = [
     },
     {
         "name": "run_shell",
-        "description": "Execute a shell command and return its output. Use this for running tests, builds, git operations, etc. Changes it makes inside the project are covered by checkpoints (/undo). Deleting is refused here: use delete_files. Commands that cannot be undone (installing packages, network access, git push, writing outside the project) are shown to the user first.",
+        "description": "Run a command in the shell and return its output: tests, builds, Git and other programs. /undo covers what it changes inside the project. Deleting is refused here: use delete_files. Commands that cannot be undone (installing packages, network access, git push, writing outside the project) are shown to the user first.",
         "input_schema": {
             "type": "object",
             "properties": {
-                "command": {"type": "string", "description": "The shell command to execute"},
-                "timeout": {"type": "number", "description": "Timeout in milliseconds (default: 30000)"},
+                "command": {"type": "string", "description": "The command line"},
+                "timeout": {"type": "number", "description": "Milliseconds before the command is stopped. Default 30000."},
             },
             "required": ["command"],
         },
     },
     {
         "name": "skill",
-        "description": "Invoke a registered skill by name. Skills are prompt templates loaded from .keelson/skills/. Returns the skill's resolved prompt to follow.",
+        "description": "Run a skill: saved instructions for one kind of task. Returns the instructions to follow or, for a skill that runs in its own sub-agent, the result.",
         "input_schema": {
             "type": "object",
             "properties": {
-                "skill_name": {"type": "string", "description": "The name of the skill to invoke"},
-                "args": {"type": "string", "description": "Optional arguments to pass to the skill"},
+                "skill_name": {"type": "string", "description": "A name from Available Skills"},
+                "args": {"type": "string", "description": "Text for the skill to work with, if it takes any"},
             },
             "required": ["skill_name"],
         },
@@ -197,25 +197,25 @@ tool_definitions: list[ToolDef] = [
     },
     {
         "name": "enter_plan_mode",
-        "description": "Enter plan mode to switch to a read-only planning phase. In plan mode, you can only read files and write to the plan file.",
+        "description": "Switch to plan mode: read the code and write a plan for the user to approve. Until they do, shell commands are refused, and so is every edit except to the plan file.",
         "input_schema": {"type": "object", "properties": {}},
         "deferred": True,
     },
     {
         "name": "exit_plan_mode",
-        "description": "Exit plan mode after you have finished writing your plan to the plan file.",
+        "description": "Show the plan file to the user and ask them to approve it. Call it when the plan is complete.",
         "input_schema": {"type": "object", "properties": {}},
         "deferred": True,
     },
     {
         "name": "agent",
-        "description": "Launch a sub-agent to handle a task autonomously. Sub-agents have isolated context and return their result. Types: 'explore' (read-only), 'plan' (read-only, structured planning), 'general' (full tools).",
+        "description": "Give a self-contained job to a sub-agent and get its report back. Types: explore (searches and reads), plan (reads, then proposes the steps of a change), general (has every tool except agent).",
         "input_schema": {
             "type": "object",
             "properties": {
-                "description": {"type": "string", "description": "Short (3-5 word) description of the sub-agent's task"},
-                "prompt": {"type": "string", "description": "Detailed task instructions for the sub-agent"},
-                "type": {"type": "string", "enum": ["explore", "plan", "general"], "description": "Agent type. Default: general"},
+                "description": {"type": "string", "description": "A few words that name the job (shown to the user)"},
+                "prompt": {"type": "string", "description": "The job: what to find or do, where, and what to report. The sub-agent does not see this conversation."},
+                "type": {"type": "string", "enum": ["explore", "plan", "general"], "description": "Default: general"},
             },
             "required": ["description", "prompt"],
         },
@@ -263,11 +263,11 @@ tool_definitions: list[ToolDef] = [
     # ─── Tool search (deferred tool loader) ─────────────────────
     {
         "name": "tool_search",
-        "description": "Search for available tools by name or keyword. Returns full schema definitions for matching deferred tools so you can use them.",
+        "description": "Load tools that are not in your list yet. Returns the definitions of those that match; you can call them from then on.",
         "input_schema": {
             "type": "object",
             "properties": {
-                "query": {"type": "string", "description": "Tool name or search keywords"},
+                "query": {"type": "string", "description": "Name of a tool, or a word from its description"},
             },
             "required": ["query"],
         },
