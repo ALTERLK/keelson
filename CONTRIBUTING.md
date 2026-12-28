@@ -20,9 +20,10 @@ ruff check .                              # lint
 pytest -q                                 # all tests; none needs an API key
 python scripts/build_pages.py             # the static demo still builds
 python scripts/build_diagrams.py --check  # figures match the script
+node --experimental-default-type=module --test tests/*.test.mjs  # console scripts (Node 22)
 ```
 
-CI runs the same four on Python 3.11 and 3.12, plus a Docker build.
+CI runs the same checks, the Python ones on 3.11 and 3.12, and builds the Docker image.
 
 ## What makes a change easy to merge
 

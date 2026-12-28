@@ -38,6 +38,16 @@ jobs:
       - name: Diagrams are up to date
         run: python scripts/build_diagrams.py --check
 
+  console:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Console script tests
+        run: node --experimental-default-type=module --test tests/*.test.mjs
+
   docker:
     runs-on: ubuntu-latest
     steps:
