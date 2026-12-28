@@ -466,18 +466,19 @@ Agent.chat() 首次执行
 
 Prompt 在 `keelson/prompt.py` 中动态构建。
 
-`build_system_prompt()` 会拼接：
+`build_system_prompt()` 依次拼接：
 
-- 基础身份和工作规则。
-- 当前目录。
-- Git 上下文。
-- 项目规则。
-- Memory 说明和索引。
-- Available Skills。
-- Available Sub Agents。
-- 延迟工具提示。
+- 固定部分：身份、处理请求的步骤、工具用法、撤销与权限、指令与数据的区分、长任务、回复方式。所有项目都一样，放在最前面，供服务商的提示词缓存复用。
+- 平台、shell、当前目录和日期。
+- 项目说明文件（`KEELSON.md`、`AGENTS.md`、`CLAUDE.md`）和 `.keelson/rules/`。
+- 记忆的用法和索引。
+- 可用的技能。
+- 自定义的子 Agent。
+- 尚未加载的工具。
 
-这意味着 system prompt 不是固定文本，而是 runtime 状态的一部分。
+Git 分支和状态不在其中：它们随用户消息发送，而且只在有变化时才发。计划模式的说明附在末尾，只在该模式下出现。
+
+`tests/test_prompt.py` 检查固定部分提到的工具、命令和标签都真实存在。
 
 ## 14. 会话、压缩和大结果持久化
 

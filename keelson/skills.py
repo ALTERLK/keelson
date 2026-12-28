@@ -153,7 +153,7 @@ def build_skill_descriptions() -> str:
     auto_only = [s for s in skills if not s.user_invocable]
 
     if invocable:
-        lines.append("User-invocable skills (user types /<name> to invoke):")
+        lines.append("The user starts these with /<name>; you can run them with the `skill` tool:")
         for s in invocable:
             lines.append(f"- **/{s.name}**: {s.description}")
             if s.when_to_use:
@@ -169,8 +169,6 @@ def build_skill_descriptions() -> str:
                 lines.append(f"  When to use: {s.when_to_use}")
         lines.append("")
 
-    lines.append("To invoke a skill programmatically, use the `skill` tool with the skill name and optional arguments.")
-    lines.append("")
     lines.append("# Skill Evolution")
     lines.append("Keelson has an online skill evolution loop after each assistant response. Do not create or evolve skills during normal task execution unless the user explicitly asks for manual skill maintenance.")
     lines.append("If manual maintenance is explicitly requested, call `skill_evolve` only for durable reusable feedback on an existing skill, and call `skill_create` only when no suitable existing skill exists.")

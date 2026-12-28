@@ -335,7 +335,7 @@ def start_memory_prefetch(
 def format_memories_for_injection(memories: list[RelevantMemory]) -> str:
     parts = []
     for m in memories:
-        parts.append(f"<system-reminder>\n{m.header}\n\n{m.content}\n</system-reminder>")
+        parts.append(f"<keelson-memory>\n{m.header}\n\n{m.content}\n</keelson-memory>")
     return "\n\n".join(parts)
 
 

@@ -163,7 +163,7 @@ def build_agent_descriptions() -> str:
         return ""  # Only built-in types, already in system prompt
 
     custom = types[3:]
-    lines = ["\n# Custom Agent Types", ""]
+    lines = ["\n\n# Custom Agent Types", ""]
     for t in custom:
         lines.append(f"- **{t['name']}**: {t['description']}")
     return "\n".join(lines)
