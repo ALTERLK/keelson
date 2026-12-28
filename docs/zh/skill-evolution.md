@@ -2,7 +2,7 @@
 
 本文说明 Keelson 里的 Skills 是怎么被发现、调用、写入、演化和治理的。
 
-它不是一个“自动学习”黑盒，而是一条可审计的在线沉淀链路：
+一个 Skill 的来源和每次改动都有记录，可以事后检查：
 
 ```text
 当前任务 -> 检索 Skill -> 执行
@@ -454,76 +454,12 @@ skill_evolve
 .keelson/skill-evolution/online_provenance.jsonl
 .keelson/skill-evolution/online_skill_provenance.json
 .keelson/skill-evolution/skill_usage_stats.json
+.keelson/skill-evolution/history/
+.keelson/skill-evolution/quarantine/
+.keelson/skill-evolution/cards/
 ```
 
-## 15. 实现思路总结
-
-这套自进化机制可以概括成五个闭环：
-
-### 15.1 召回闭环
-
-```text
-discover_skills()
-  -> retrieve_relevant_skills()
-  -> retrieved_skills 注入
-  -> 模型按 when-to-use 判断是否调用
-```
-
-### 15.2 沉淀闭环
-
-```text
-当前轮任务和回答
-  -> pending window
-  -> 下一轮用户反馈
-  -> Extractor 抽取候选
-  -> Maintainer 决策 add / merge / discard
-  -> SKILL.md 落盘（add / discard 到此结束）
-```
-
-### 15.3 非劣性验证闭环（只作用于 merge）
-
-```text
-merge 候选
-  -> evolve_skill(gate=True)
-  -> 用该 Skill 自己的历史回放样本，拿新旧文本各自编译出的规则重新打分
-  -> 不劣于旧版本 -> admit，候选真正落盘生效
-  -> 劣于旧版本   -> quarantine，候选进隔离区，live 文件回滚
-  -> 不论结果如何，都生成 Evolution Card
-```
-
-这一环把"该不该改"（Maintainer 的主观决策）和"这次改动会不会让 Skill 变差"（门禁的程序化复核）拆成两个独立判断，硬门禁不依赖模型对自己这次改动的自我评估。
-
-### 15.4 审计闭环
-
-```text
-create / evolve / quarantine / discard / failed
-  -> usage.jsonl
-  -> online_provenance.jsonl
-  -> online_skill_provenance.json
-  -> history snapshot（含门禁回滚产生的快照）
-  -> quarantine/、evolution-card/
-```
-
-### 15.5 质量反馈闭环
-
-```text
-retrieved skills
-  -> judge relevance and used
-  -> skill_usage_stats.json
-  -> stale prune
-```
-
-核心取舍是：
-
-- 用 `SKILL.md` 做能力载体，方便人工编辑和版本管理。
-- 用轻量检索降低依赖。
-- 用下一轮用户反馈提高证据质量。
-- 用 Extractor / Maintainer 拆分降低误写风险。
-- 用非劣性门禁把"是否变差"从 Maintainer 的主观判断里再拆一层，交给不依赖模型的程序规则复核。
-- 用 add / merge / discard 控制规模。
-- 用 provenance、history、usage stats、quarantine、Evolution Card 保证可回放、可解释、可治理。
-
-## 16. 关键代码定位
+## 15. 关键代码定位
 
 | 逻辑 | 代码入口 |
 |------|----------|
@@ -535,7 +471,3 @@ retrieved skills
 | 快照与回滚 | `keelson/skill_history.py` |
 | 审计卡渲染 | `keelson/evolution_card.py` |
 | 工具入口和权限 | `keelson/tools.py` |
-
-## 17. 一句话总结
-
-Keelson 的 Skills 自进化，不是让模型随便改自己，而是把用户认可的稳定工作流，经过抽取、决策、非劣性门禁验证、写入、审计和统计，沉淀成可复用、可追踪、可治理的 `SKILL.md`——门禁不通过时，live 文件会真实回滚，拒绝和通过一样留痕。

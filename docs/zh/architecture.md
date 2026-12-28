@@ -4,9 +4,7 @@
 
 ## 1. 总体定位
 
-Keelson 的核心是 Harness。
-
-模型负责推理和提出工具调用意图，Runtime 负责真正的执行边界、上下文管理、会话保存、Skills 自进化和外部扩展。
+Keelson 由两部分组成：模型提出工具调用，运行时检查、执行并记录。上下文管理、会话保存、Skills 更新和外部扩展也由运行时负责。
 
 普通聊天工具通常是：
 
@@ -342,9 +340,7 @@ Skill 保存的是“可复用方法”，比如：
 
 ## 9. 自进化架构
 
-Skills 自进化是 Keelson 最核心的差异点之一。
-
-它的目标不是让 Agent 随机改 prompt，而是把用户明确反馈中稳定、可复用、未来仍有价值的方法沉淀为 Skill。
+技能会根据用户的反馈更新。只有用户明确说过、以后还用得上的做法才会写成 Skill；已有历史样本的 Skill，更新前要先和旧版本比较，比旧版本差就不采用。
 
 链路分四步：
 
@@ -556,25 +552,3 @@ Web 控制台在此之上提供了会话的浏览与恢复：每个会话的事�
 | MCP 怎么接入？ | `keelson/mcp_client.py` |
 | 子 Agent 怎么创建？ | `keelson/subagent.py`、`keelson/agent.py::_execute_agent_tool()` |
 | session 怎么保存和恢复？ | `keelson/session.py`、`keelson/agent.py` |
-
-## 17. 通用 Agent Runtime
-
-Keelson 不是单纯的聊天 CLI，也不是只提供几个文件工具。
-
-它的核心是一个通用 Runtime：
-
-- 管模型协议。
-- 管工具调用。
-- 管权限（按能不能撤销）。
-- 管撤销和完工验证。
-- 管上下文。
-- 管长期记忆。
-- 管 Skills。
-- 管 MCP。
-- 管子 Agent。
-- 管 session 和压缩。
-- 管用户反馈到 Skill 的沉淀。
-
-“通用”体现在它不依赖某个垂直场景。
-“Runtime”体现在它真正控制执行边界，而不是让模型直接碰环境。
-“可演化”体现在 Skills、provenance、usage stats 和评测链路。
