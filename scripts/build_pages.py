@@ -32,8 +32,8 @@ STATIC_META = '<meta name="keelson-mode" content="static">'
 # Keep the public URL, preview and replay instructions out of local installations.
 PAGES_URL = "https://alterlk.github.io/keelson/"
 DESCRIPTION = (
-    "Replay a Windows coding agent at work. Inspect commands, file changes and test results, "
-    "then see how Keelson undoes edits made through PowerShell."
+    "Recorded runs of Keelson, a coding agent with a Windows desktop app and a command line. "
+    "Inspect its commands, file changes and test results, and see it undo edits made through PowerShell."
 )
 PAGES_META = f"""<meta name="description" content="{DESCRIPTION}">
   <link rel="canonical" href="{PAGES_URL}">
@@ -44,7 +44,7 @@ PAGES_META = f"""<meta name="description" content="{DESCRIPTION}">
   <meta property="og:image" content="{PAGES_URL}social-preview.png">
   <meta property="og:image:width" content="1600">
   <meta property="og:image:height" content="900">
-  <meta property="og:image:alt" content="Keelson restores stats.py and removes a report and a backup after /undo.">
+  <meta property="og:image:alt" content="The overview page with a recorded run: one undo restores stats.py and removes the two new files.">
   <meta name="twitter:card" content="summary_large_image">
   <noscript><style>body > .app {{ display: none; }}</style></noscript>"""
 
