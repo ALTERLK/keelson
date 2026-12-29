@@ -80,7 +80,11 @@ projects) or `.keelson/settings.json` (this project); `deny` wins over `allow`:
 ```
 
 The pattern is matched against the shell command (and each part of a compound
-command) or the file path; a trailing `*` means "starts with".
+command) or the file path; a trailing `*` means "starts with". A `deny` rule
+also matches a command further inside the line: `run_shell(git push*)` stops
+`timeout 5 git push`, `$out = git push`, `if ($?) { git push }` and
+`bash -c "git push"`. An `allow` rule does not look there. The command has to be
+written as in the rule: `git -C app push` does not start with `git push`.
 
 **Workspace trust.** A cloned repository could ship `run_shell(*)` in its
 settings or an MCP server in `.mcp.json`. So a project's *allow* rules and MCP

@@ -67,7 +67,7 @@
 }
 ```
 
-括号里的模式匹配 shell 命令（复合命令的每一段都会单独匹配）或文件路径；以 `*` 结尾表示前缀匹配。
+括号里的模式匹配 shell 命令（复合命令的每一段都会单独匹配）或文件路径；以 `*` 结尾表示前缀匹配。`deny` 规则还会匹配写在一行中间的命令：`run_shell(git push*)` 也会拦下 `timeout 5 git push`、`$out = git push`、`if ($?) { git push }` 和 `bash -c "git push"`；`allow` 规则不会这样找。命令的写法要和规则一致：`git -C app push` 不是以 `git push` 开头，所以匹配不到。
 
 **工作区信任。** 克隆来的仓库可能在设置里带一条 `run_shell(*)`，或在 `.mcp.json` 里带一个 MCP 服务。所以项目的 *allow* 规则和 MCP 服务，要等你信任这个目录后才生效：终端会问一次，也可以运行 `keelson trust`（`--revoke` 撤销）。项目的 *deny* 规则立即生效。
 
