@@ -6,6 +6,7 @@ import json
 
 import pytest
 
+from keelson.platforms import IS_WINDOWS
 from keelson.tools import check_permission, reset_permission_cache
 
 
@@ -151,15 +152,99 @@ def test_deny_rule_leaves_other_commands_alone(in_tmp_cwd, rule, command):
     assert check_permission("run_shell", {"command": command})["action"] != "deny"
 
 
-def test_allow_rule_does_not_look_inside_the_line(in_tmp_cwd, monkeypatch):
+@pytest.fixture
+def no_undo(in_tmp_cwd, monkeypatch):
+    """Without undo every command that is not read-only asks, unless a rule allows it."""
     from keelson import tools
 
-    # Without undo every command that is not read-only asks, unless a rule allows it.
     monkeypatch.setattr(tools, "_shell_undo_off", lambda: "no undo here")
-    rules = ["run_shell(ls*)"]
-    for command in ("timeout 5 ls; python x.py", "$out = ls; python x.py", "if ($?) { ls }; python x.py"):
-        assert check_permission("run_shell", {"command": command}, session_rules=rules)["action"] == "confirm", command
-    assert check_permission("run_shell", {"command": "timeout 5 ls; git push"}, session_rules=rules)["action"] == "confirm"
+
+
+@pytest.mark.parametrize("command", [
+    "ls; python x.py",
+    "ls && python x.py",
+    "ls | python x.py",
+    "ls $(python x.py)",
+    "timeout 5 ls; python x.py",
+    "$out = ls; python x.py",
+    "if ($?) { ls }; python x.py",
+    "ls; bash -c 'python x.py'",
+    "ls; xargs python x.py",
+    "timeout 5 ls; git push",
+    "ls; [IO.File]::WriteAllText('a', 'b')",
+    "find . -exec python x.py ;",
+])
+def test_an_allow_rule_for_one_command_does_not_allow_the_others(no_undo, command):
+    rules = ["run_shell(ls*)", "run_shell(find*)"]
+    assert check_permission("run_shell", {"command": command}, session_rules=rules)["action"] == "confirm"
+
+
+@pytest.mark.parametrize("command", [
+    "python x.py",
+    "ls; python x.py",                    # looking never needs a rule
+    "cd app && python x.py | tail -5",
+    "python a.py; python b.py",
+    "timeout 5 python x.py",
+    "$out = python x.py",
+    "echo $(python x.py)",
+    "ls | xargs python x.py",
+    "python 'my file.py' > out.txt",
+])
+def test_an_allow_rule_counts_when_every_command_is_covered(no_undo, command):
+    assert check_permission("run_shell", {"command": command})["action"] == "confirm"
+    assert check_permission("run_shell", {"command": command}, session_rules=["run_shell(python*)"])["action"] == "allow"
+
+
+@pytest.mark.skipif(not IS_WINDOWS, reason="PowerShell")
+@pytest.mark.parametrize("command", [
+    "if ($?) { python x.py }",
+    "foreach ($f in $files) { python $f }",
+    "$n = 5; while ($n -gt 3) { python x.py }",
+    "try { python x.py } catch { echo $_ }",
+    "dir | Where-Object { $_.Length -gt 3 } | python x.py",
+])
+def test_conditions_in_powershell_need_no_rule(no_undo, command):
+    assert check_permission("run_shell", {"command": command}, session_rules=["run_shell(python*)"])["action"] == "allow"
+    for other in ("& $tool x", "$file.Save()"):
+        line = {"command": f"{command}; {other}"}
+        assert check_permission("run_shell", line, session_rules=["run_shell(python*)"])["action"] == "confirm"
+
+
+def test_an_allow_rule_can_spell_out_the_command_or_the_line(no_undo):
+    line = 'python "my file.py"; make'
+    for rules, expected in ((["run_shell(" + line + ")"], "allow"), (["run_shell(*)"], "allow"), (["run_shell"], "allow"),
+                            (['run_shell(python "my file.py")', "run_shell(make)"], "allow"),
+                            (['run_shell(python "my file.py")'], "confirm"), (["run_shell(python)", "run_shell(make)"], "confirm")):
+        assert check_permission("run_shell", {"command": line}, session_rules=rules)["action"] == expected, rules
+
+
+@pytest.mark.parametrize("command,rules", [
+    ("python x.py", ["python*"]),
+    ("cd app && python x.py; make", ["python*", "make*"]),
+    ("$out = python x.py", ["python*"]),
+    ("timeout 5 make", ["make*"]),
+    ("bash -c 'cd x && python y.py'", ["bash*"]),
+    ("uv run pytest", ["uv*"]),
+    ("ls > files.txt", ["ls*"]),
+    ("cd app", ["cd*"]),
+    ("npm install x && python x.py", ["npm install*", "python*"]),
+    ("git push; git add .", ["git push*", "git*"]),
+])
+def test_the_rules_offered_without_undo_cover_the_whole_line(no_undo, command, rules):
+    r = check_permission("run_shell", {"command": command})
+    assert r["action"] == "confirm" and "no undo here" in r["reason"]
+    assert r["rules"] == [f"run_shell({rule})" for rule in rules]
+    for one in r["rules"] if len(rules) > 1 and "git push*" not in rules else []:
+        assert check_permission("run_shell", {"command": command}, session_rules=[one])["action"] == "confirm"
+    assert check_permission("run_shell", {"command": command}, session_rules=r["rules"])["action"] == "allow"
+
+
+def test_only_the_missing_rules_are_offered(no_undo):
+    r = check_permission("run_shell", {"command": "python x.py; make"}, session_rules=["run_shell(python*)"])
+    assert r["rules"] == ["run_shell(make*)"]
+    r = check_permission("run_shell", {"command": "git push --force; make"})
+    assert r["action"] == "confirm" and r["rules"] == []
+    assert check_permission("run_shell", {"command": '& "" x'})["rules"] == []
 
 
 def test_one_denied_path_stops_a_delete(in_tmp_cwd):
