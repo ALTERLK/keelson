@@ -96,6 +96,72 @@ def test_deny_rule_beats_allow_rule(in_tmp_cwd, monkeypatch):
     assert check_permission("run_shell", {"command": "git push origin main"}, mode="default")["action"] == "deny"
 
 
+def _deny(*rules):
+    from keelson import paths
+
+    settings = paths.project_settings_file()
+    settings.parent.mkdir(parents=True, exist_ok=True)
+    settings.write_text(json.dumps({"permissions": {"deny": list(rules)}}), encoding="utf-8")
+    reset_permission_cache()
+
+
+@pytest.mark.parametrize("command", [
+    "git push",
+    "ls; git push",
+    "timeout 5 git push",
+    "$out = git push",
+    "if ($?) { git push }",
+    "foreach ($r in 'a', 'b') { git push $r }",
+    "echo $(git push)",
+    "A=1 git push",
+    "uv run git push",
+    'bash -lc "cd x && git push"',
+    'echo "git push" | bash',
+    'ssh host "git push"',
+    "docker exec web git push",
+])
+def test_deny_rule_finds_the_command_anywhere_in_the_line(in_tmp_cwd, command):
+    _deny("run_shell(git push*)")
+    r = check_permission("run_shell", {"command": command}, session_rules=["run_shell(*)", "run_shell(git push*)"])
+    assert r["action"] == "deny" and "permission rule" in r["message"]
+
+
+@pytest.mark.parametrize("rule,command", [
+    ("run_shell(sudo*)", "$out = timeout 5 sudo ls"),
+    ("run_shell(pip install*)", "python -m pip install x"),
+    ("run_shell(vercel*)", "npx vercel deploy"),
+    ("run_shell(vercel*)", "npm exec vercel deploy"),
+    ("run_shell(git push)", "timeout 5 git push"),
+])
+def test_deny_rule_sees_launchers_modules_and_packages(in_tmp_cwd, rule, command):
+    _deny(rule)
+    assert "permission rule" in check_permission("run_shell", {"command": command})["message"]
+
+
+@pytest.mark.parametrize("rule,command", [
+    ("run_shell(git push*)", "timeout 5 git status"),
+    ("run_shell(git push*)", 'git commit -m "timeout 5 git push"'),
+    ("run_shell(git push)", "timeout 5 git push origin main"),        # no `*`: only exactly this
+    ("run_shell(del*)", "python delete_old.py"),                      # the name of a script
+    ("run_shell(format*)", "npm run format"),
+    ("write_file(git push*)", "timeout 5 git push"),
+])
+def test_deny_rule_leaves_other_commands_alone(in_tmp_cwd, rule, command):
+    _deny(rule)
+    assert check_permission("run_shell", {"command": command})["action"] != "deny"
+
+
+def test_allow_rule_does_not_look_inside_the_line(in_tmp_cwd, monkeypatch):
+    from keelson import tools
+
+    # Without undo every command that is not read-only asks, unless a rule allows it.
+    monkeypatch.setattr(tools, "_shell_undo_off", lambda: "no undo here")
+    rules = ["run_shell(ls*)"]
+    for command in ("timeout 5 ls; python x.py", "$out = ls; python x.py", "if ($?) { ls }; python x.py"):
+        assert check_permission("run_shell", {"command": command}, session_rules=rules)["action"] == "confirm", command
+    assert check_permission("run_shell", {"command": "timeout 5 ls; git push"}, session_rules=rules)["action"] == "confirm"
+
+
 def test_allow_rule_overrides_confirm_once_the_folder_is_trusted(in_tmp_cwd):
     from keelson import paths, trust
 

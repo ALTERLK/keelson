@@ -978,10 +978,19 @@ def _matches_rule(rule: dict, tool_name: str, inp: dict) -> bool:
     return any(_pattern_matches(rule["pattern"], v) for v in values)
 
 
-def _check_permission_rules(tool_name: str, inp: dict, extra_allow: list[str] | None = None) -> str | None:
+def _denies(rule: dict, tool_name: str, inp: dict, commands: list[str]) -> bool:
+    """A deny rule also matches a command in the middle of a line: `timeout 5 git push`, `if ($?) { git push }`.
+    ``commands``: the ones the gate found. Allow rules never look at these: one harmless command says nothing about
+    the rest of the line."""
+    return _matches_rule(rule, tool_name, inp) or (
+        rule["tool"] == tool_name and any(_pattern_matches(rule["pattern"], c) for c in commands))
+
+
+def _check_permission_rules(tool_name: str, inp: dict, extra_allow: list[str] | None = None,
+                            commands: list[str] | None = None) -> str | None:
     rules = load_permission_rules()
     for rule in rules["deny"]:
-        if _matches_rule(rule, tool_name, inp):
+        if _denies(rule, tool_name, inp, commands or []):
             return "deny"
     for rule in rules["allow"] + [_parse_rule(r) for r in extra_allow or []]:
         if _matches_rule(rule, tool_name, inp):
@@ -1073,7 +1082,7 @@ def check_permission(
     if mode == "bypassPermissions":
         return {"action": "allow"}
 
-    rule_result = _check_permission_rules(tool_name, inp, session_rules)
+    rule_result = _check_permission_rules(tool_name, inp, session_rules, verdict.commands if verdict else None)
     if rule_result == "deny":
         return {"action": "deny", "message": f"Denied by permission rule for {tool_name}"}
 

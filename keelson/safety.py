@@ -183,6 +183,7 @@ class Verdict:
     rule_keys: list[str] = field(default_factory=list)   # command prefixes an "always allow" rule covers
     unkeyed: bool = False                 # some part needs confirming that no rule can cover
     read_only: bool = True                # only commands that look at things
+    commands: list[str] = field(default_factory=list)    # every command found, for the user's deny rules
 
     def need(self, reason: str, *, key: str = "", dangerous: bool = False) -> None:
         if self.action != "block":
@@ -276,6 +277,7 @@ _NAMES_NEXT = {"babel-node", "bash", "bun", "bunx", "cargo", "composer", "deno",
                "perl", "php", "pnpm", "pnpx", "python", "ruby", "sh", "symfony", "ts-node", "ts-node-dev", "tsx", "uvx",
                "vite-node", "yarn", "zsh"}
 _PACKAGES = {"del-cli", "playwright", "rimraf", "shx"}
+_RUN_PACKAGES = {"bunx", "dlx", "exec", "npx", "pnpx", "uvx", "x"}         # the program after these is a package's
 _PUBLISH = {"publish", "upload"}
 _INLINE = {"python": ("-c",), "python3": ("-c",), "py": ("-c",), "node": ("-e", "--eval", "-p"),
            "ruby": ("-e",), "perl": ("-e",), "php": ("-r",)}
@@ -466,7 +468,10 @@ class _Assessor:
             if any(_verb(w) in _ELEVATE for w in by) and not self.away:
                 self._elevated(seg)
             if words:
+                self._note(by, words)
                 self._command(seg, words, printed(source) if source else [])
+            elif by:
+                self._note(by, [])
             if inside and balance == 0 and not IS_WINDOWS:
                 self.cwd = here
             if self.verdict.action == "block":
@@ -522,6 +527,14 @@ class _Assessor:
             self.local[name] = None if missing else path
         return False
 
+    def _note(self, by: list[str], words: list[str]) -> None:
+        """Keep a command for the deny rules, also from each launcher on: `timeout 5 sudo ls`, `sudo ls`, `ls`."""
+        from .effects import _BEFORE_COMMAND, MAX_RUNNERS
+
+        line = [*by, *words]
+        starts = [i for i, w in enumerate(by) if _verb(w) in _BEFORE_COMMAND][-MAX_RUNNERS:]
+        self.verdict.commands += [" ".join(line[i:]) for i in (*starts, len(by)) if line[i:]]
+
     def _command(self, seg: str, words: list[str], piped: list[str]) -> None:
         """One command, then the one it runs, if it only runs another: `uv run python -m pip install x`."""
         from .effects import MAX_RUNNERS, inner_code, inner_command, launchers, read_call, runs_others
@@ -568,10 +581,13 @@ class _Assessor:
             if code is not None:
                 self._nested(code, away)
                 return
-            _, words = inner_command(call)
+            before, words = inner_command(call)
             away = away or program in ("docker", "nerdctl", "podman")
             module = "-m" in call.rest[:call.plain[0]] if call.plain else False
             runner = "" if program == "python" and module else program
+            if runner not in _NAMES_NEXT or _RUN_PACKAGES.intersection([program, *before[-1:]]):
+                start = launchers(words, runner)
+                self._note(words[:start], words[start:])              # not for `python del.py`, which is no `del`
         if not self.away:
             self._unreadable(seg)
 
@@ -585,6 +601,7 @@ class _Assessor:
     def _nested(self, code: str, away: bool) -> None:
         """Code for another shell: `bash -c "…"`."""
         inner = _assess(code, self.workspace, self.cwd, depth=self.depth + 1, away=away).verdict
+        self.verdict.commands += inner.commands
         if inner.action == "block":
             self.verdict.refuse(inner.reasons[0])
         elif inner.action == "confirm":
