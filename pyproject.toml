@@ -60,7 +60,7 @@ Demo = "https://alterlk.github.io/keelson/"
 keelson = "keelson.main:main"
 
 [tool.setuptools]
-packages = ["keelson", "keelson.bench", "keelson.web"]
+packages = ["keelson", "keelson.bench", "keelson.platforms", "keelson.web"]
 
 [tool.setuptools.package-data]
 "keelson.web" = ["static/*", "static/**/*"]
