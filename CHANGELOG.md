@@ -11,6 +11,11 @@ Notable changes, newest first. Benchmark figures quoted here are reproduced in
   cannot reverse. `alembic upgrade`, `npm run deploy`, `terraform apply`,
   `docker rm` and the like now ask first. Commands that only look and a plain
   `git commit` still run, and the pages say so.
+- **Deletes, installs and network access ran without a question behind another
+  command,** for example `timeout 5 rm -rf build`, `$out = git push` or a `rm`
+  in a loop. The gate now judges every command in the line. Deleting in a
+  container asks each time, and the word `rm` in a here-document is no longer
+  refused.
 - **An installed copy did not start.** The package left out
   `keelson/platforms`, so `pip install .` without `-e` ended in
   `ModuleNotFoundError`.
