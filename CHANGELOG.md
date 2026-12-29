@@ -19,7 +19,15 @@ Notable changes, newest first. Benchmark figures quoted here are reproduced in
 - **A deny rule missed a command behind another one.** `run_shell(git push*)`
   matched `git push` and `ls; git push`, but not `timeout 5 git push`,
   `$out = git push` or `if ($?) { git push }`. Deny rules now see every command
-  the gate finds in the line. Allow rules match as before.
+  the gate finds in the line.
+- **Allow rules let more run than they said.** Without undo for the shell (no
+  git), `run_shell(ls*)` also allowed `ls; python x.py`; now every command in
+  the line that may change something needs a rule, and the dialog offers one for
+  each. A rule without a trailing `*` was read as a prefix, so `run_shell(git)`
+  allowed `git push`; now it has to be the whole command.
+- **A deny rule for `delete_files` missed a path among others.**
+  `delete_files(.env)` did not stop a delete of `.env` and `x.txt`. One matching
+  path is now enough.
 - **An installed copy did not start.** The package left out
   `keelson/platforms`, so `pip install .` without `-e` ended in
   `ModuleNotFoundError`.
