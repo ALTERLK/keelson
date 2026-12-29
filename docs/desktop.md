@@ -101,7 +101,7 @@ There is no "ask nothing" mode in the desktop app. Deleting the home folder, for
 
 ![The dialog says why it asks](assets/screenshots/gate-en.png)
 
-Only actions undo can't reverse bring up the dialog, and it says why, for example "`pip install numpy` installs, removes or downloads packages over the network; /undo does not reverse that". Your choices:
+The dialog comes up for actions undo can't reverse, for edits outside the scope declared for the turn, and for changes to existing tests. It says why, for example "`pip install numpy` installs, removes or downloads packages over the network; /undo does not reverse that". Your choices:
 
 - **Allow once**: this time only, not remembered;
 - **Allow for this session**;

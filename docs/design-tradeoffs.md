@@ -189,7 +189,7 @@ auditable as an acceptance.
 | the loop guard counted the shell as one tool | six `python -c` probes blocked the `python -m pytest` that followed | **fixed** (v0.3.0) — shell commands are counted by program and first argument (`_guard_key`) |
 | the loop guard misses near-identical probing | "nothing new" is decided by comparing result hashes; 25 probes that each print something slightly different never trip it (humanize #205, all three rounds) | **open** — the fix is a threshold (similarity, or a budget of probes without an edit), and tuning one on the five issues it would be judged on is fitting to the test set |
 | the permission gate is not a sandbox | it judges the text of one call: refused `write_file`, a model created the file with `echo > file`; refused `del`, it used `python -c "os.remove(...)"` | **by design, documented** — the gate stops accidents, not a model that insists; containment needs an OS-level sandbox |
-| network installs need no confirmation | the dangerous-command list is about destruction (`rm`, `git push`, `kill`), not `pip install` | **open** |
+| network installs needed no confirmation | the dangerous-command list was about destruction (`rm`, `git push`, `kill`), not `pip install` | **fixed** — package installs and network access ask first, also behind launchers such as `timeout` and `uv run`; `keelson/safety.py`, `tests/test_safety.py` |
 | runtime overhead was asserted, not measured | "the gate is cheap" had no number behind it | **measured** (v0.3.0) — spans on every step; permission checks + skill retrieval are 0.003% of wall time over 18 recorded runs (`scripts/perf_report.py`), small sample |
 
 ## Positioning vs. Claude Code / Superpowers
