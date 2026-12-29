@@ -67,7 +67,11 @@
 }
 ```
 
-括号里的模式匹配 shell 命令（复合命令的每一段都会单独匹配）或文件路径；以 `*` 结尾表示前缀匹配。`deny` 规则还会匹配写在一行中间的命令：`run_shell(git push*)` 也会拦下 `timeout 5 git push`、`$out = git push`、`if ($?) { git push }` 和 `bash -c "git push"`；`allow` 规则不会这样找。命令的写法要和规则一致：`git -C app push` 不是以 `git push` 开头，所以匹配不到。
+括号里的模式匹配 shell 命令（复合命令的每一段都会单独匹配）或文件路径。以 `*` 结尾表示前缀匹配；不带 `*` 时，规则必须就是整条命令：`run_shell(git)` 不包括 `git push`。
+
+`deny` 规则只要有一条命令或一个路径匹配就生效。`delete_files(.env)` 会拦下同时删除 `.env` 和 `x.txt` 的调用；`run_shell(git push*)` 也会拦下 `timeout 5 git push`、`$out = git push`、`if ($?) { git push }` 和 `bash -c "git push"`。命令的写法要和规则一致：`git -C app push` 不是以 `git push` 开头，所以匹配不到。
+
+`allow` 规则要求每条需要询问的命令都有规则覆盖；删除文件时，同一条规则要匹配所有路径。只有 `run_shell(git push*)` 时，`git push && npm install` 仍会询问。shell 命令无法撤销时（没有 git），凡是可能改动东西的命令都会询问，所以 `run_shell(python*)` 会放行 `cd app && python x.py`，但不会放行 `python x.py; make`。
 
 **工作区信任。** 克隆来的仓库可能在设置里带一条 `run_shell(*)`，或在 `.mcp.json` 里带一个 MCP 服务。所以项目的 *allow* 规则和 MCP 服务，要等你信任这个目录后才生效：终端会问一次，也可以运行 `keelson trust`（`--revoke` 撤销）。项目的 *deny* 规则立即生效。
 

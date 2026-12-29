@@ -96,8 +96,8 @@ the interface language.
   and `bypassPermissions` (asks nothing; the refusals still apply).
 - `settings.json` allow/deny rules are checked first, at user and project
   level; a cloned project's allow rules and MCP servers wait until the folder
-  is trusted (`keelson/trust.py`). Deny rules are compared with every command
-  the gate finds in the line, allow rules only with its parts.
+  is trusted (`keelson/trust.py`). One command in the line that matches a deny
+  rule is enough; allow rules have to cover every command that would ask.
 - A sub-agent never runs with more permission than its parent.
 
 A denial is returned to the model as a tool result, so the model sees *why* and

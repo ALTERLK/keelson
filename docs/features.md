@@ -80,11 +80,20 @@ projects) or `.keelson/settings.json` (this project); `deny` wins over `allow`:
 ```
 
 The pattern is matched against the shell command (and each part of a compound
-command) or the file path; a trailing `*` means "starts with". A `deny` rule
-also matches a command further inside the line: `run_shell(git push*)` stops
+command) or the file path. A trailing `*` means "starts with"; without it, the
+rule has to be the whole command: `run_shell(git)` does not cover `git push`.
+
+One command or path is enough for a `deny` rule. `delete_files(.env)` stops a
+delete of `.env` and `x.txt`, and `run_shell(git push*)` also stops
 `timeout 5 git push`, `$out = git push`, `if ($?) { git push }` and
-`bash -c "git push"`. An `allow` rule does not look there. The command has to be
-written as in the rule: `git -C app push` does not start with `git push`.
+`bash -c "git push"`. The command has to be written as in the rule:
+`git -C app push` does not start with `git push`.
+
+An `allow` rule counts only if every command that would ask is covered by a
+rule, and every path of a delete by the same rule. With `run_shell(git push*)`
+alone, `git push && npm install` still asks. Without undo for the shell (no git)
+every command that may change something asks, so `run_shell(python*)` allows
+`cd app && python x.py`, but not `python x.py; make`.
 
 **Workspace trust.** A cloned repository could ship `run_shell(*)` in its
 settings or an MCP server in `.mcp.json`. So a project's *allow* rules and MCP
