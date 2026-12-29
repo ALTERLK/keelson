@@ -16,6 +16,10 @@ Notable changes, newest first. Benchmark figures quoted here are reproduced in
   in a loop. The gate now judges every command in the line. Deleting in a
   container asks each time, and the word `rm` in a here-document is no longer
   refused.
+- **A deny rule missed a command behind another one.** `run_shell(git push*)`
+  matched `git push` and `ls; git push`, but not `timeout 5 git push`,
+  `$out = git push` or `if ($?) { git push }`. Deny rules now see every command
+  the gate finds in the line. Allow rules match as before.
 - **An installed copy did not start.** The package left out
   `keelson/platforms`, so `pip install .` without `-e` ended in
   `ModuleNotFoundError`.
