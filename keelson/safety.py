@@ -176,6 +176,14 @@ def expand(text: str, local: dict[str, str | None] | None = None, *,
 
 
 @dataclass
+class Change:
+    """A command that does more than look, for the user's allow rules."""
+    forms: list[str]                      # how a rule may write it: with its launchers, from each of them on, without them
+    program: str
+    keys: list[str]                       # the ones of `Verdict.rule_keys` that are about this command
+
+
+@dataclass
 class Verdict:
     action: str = "allow"                 # "allow" | "confirm" | "block"
     reasons: list[str] = field(default_factory=list)
@@ -184,6 +192,7 @@ class Verdict:
     unkeyed: bool = False                 # some part needs confirming that no rule can cover
     read_only: bool = True                # only commands that look at things
     commands: list[str] = field(default_factory=list)    # every command found, for the user's deny rules
+    changes: list[Change] = field(default_factory=list)  # the commands an allow rule has to cover
 
     def need(self, reason: str, *, key: str = "", dangerous: bool = False) -> None:
         if self.action != "block":
@@ -201,6 +210,19 @@ class Verdict:
         self.action = "block"
         self.read_only = False
         self.reasons.insert(0, reason)
+
+    def add(self, other: Verdict) -> None:
+        """Take over what was found out about one command of the line."""
+        if other.action == "block":
+            self.refuse(other.reasons[0])
+        elif other.action == "confirm" and self.action != "block":
+            self.action = "confirm"
+        self.reasons += [r for r in other.reasons if r not in self.reasons]
+        self.rule_keys += [k for k in other.rule_keys if k not in self.rule_keys]
+        self.dangerous = self.dangerous or other.dangerous
+        self.unkeyed = self.unkeyed or other.unkeyed
+        self.read_only = self.read_only and other.read_only
+        self.commands += other.commands
 
     @property
     def can_always_allow(self) -> bool:
@@ -223,6 +245,8 @@ _WRITE_VERBS = {"mv", "move", "move-item", "mi", "cp", "copy", "copy-item", "cpi
 _DESTRUCTIVE_VERBS = {"mv", "move", "move-item", "mi", "ren", "rename", "rename-item", "rni", "robocopy", "rsync",
                       "chmod", "chown", "icacls", "takeown", "attrib", "clear-content", "clc"}
 _CD_VERBS = {"cd", "chdir", "set-location", "sl", "pushd", "push-location"}
+_SYNTAX = {"[", "[[", "case", "for", "function", "where-object"}           # with what follows; commands in a block are found
+_SYNTAX_ALONE = {"break", "catch", "continue", "done", "else", "elseif", "esac", "fi", "finally", "foreach", "return", "try"}
 _SYSTEM = {"mkfs", "format", "diskpart", "fdisk", "parted", "shutdown", "reboot", "halt", "poweroff",
            "stop-computer", "restart-computer", "bcdedit", "vssadmin", "wipefs", "cipher", "format-volume",
            "clear-disk", "initialize-disk", "remove-partition", "reg"}
@@ -341,6 +365,15 @@ def _verb(word: str) -> str:
     return word
 
 
+def _runs_nothing(words: list[str], by: list[str], part: str) -> bool:
+    """`cd x`, `done`, `[ -f x ]` or, in PowerShell `$x -gt 3`: no allow rule is needed for these."""
+    names = [w.lower() for w in words]
+    if names[0] in _CD_VERBS or names[0] in _SYNTAX or _SYNTAX_ALONE.issuperset(names):
+        return True
+    called = by or "&" in part or "=" in words or re.search(r"\.\w+\(", part)         # & $x, . $x, $x.Save()
+    return IS_WINDOWS and words[0][:1] == "$" and not called
+
+
 def _deletes(words: list[str]) -> bool:
     verb = _verb(words[0])
     if verb != "rimraf" and words[0].lower().endswith((".bat", ".cmd", ".ps1")):       # a script of the project: ./rm.ps1
@@ -455,7 +488,7 @@ class _Assessor:
 
     def part(self, part: str, source: str) -> None:
         """One part of the command line; ``source``: the part whose output it reads."""
-        from .effects import commands_in, printed, shown, texts_in
+        from .effects import _effects, commands_in, printed, shown, texts_in
 
         if self._assign(part):
             return
@@ -464,14 +497,24 @@ class _Assessor:
         here = self.cwd
         if balance > 0:                   # (cd x && …), where the `cd` counts up to the bracket; not so in PowerShell
             self.folders.append(here)
+        found: list[Change] = []
+        looks = []                        # which of these only look at something
         for words, by, inside in commands_in(part, self.local):
+            line, self.verdict = self.verdict, Verdict()              # what this command does is kept apart
             if any(_verb(w) in _ELEVATE for w in by) and not self.away:
                 self._elevated(seg)
             if words:
                 self._note(by, words)
+                forms = list(self.verdict.commands)
                 self._command(seg, words, printed(source) if source else [])
+                if not _runs_nothing(words, by, part):
+                    keys = [*self.verdict.rule_keys, *(e.key for e in _effects(words, self.depth) if e.key)]
+                    found.append(Change(forms, words[0], keys))
+                    looks.append(self.verdict.read_only and not keys)
             elif by:
                 self._note(by, [])
+            line.add(self.verdict)
+            self.verdict = line
             if inside and balance == 0 and not IS_WINDOWS:
                 self.cwd = here
             if self.verdict.action == "block":
@@ -486,10 +529,15 @@ class _Assessor:
             return
         if _ITEM_DELETE.search(code):
             self._deleting_code(seg)
-        for text in texts_in(part):
-            for target in _redirect_targets(text):
-                self.verdict.read_only = False
-                self.check_target(target, ">", seg)
+        targets = [target for text in texts_in(part) for target in _redirect_targets(text)]
+        for target in targets:
+            self.verdict.read_only = False
+            self.check_target(target, ">", seg)
+        if len(found) == 1:
+            found[0].forms.append(part)                               # with its quotes, `$out =` and the like
+        self.verdict.changes += [c for c, look in zip(found, looks, strict=True) if targets or not look]
+        if targets and not found:
+            self.verdict.changes.append(Change([part], tokens(part)[0], []))
 
     def _assign(self, part: str) -> bool:
         """Remember what a variable is set to. True if the part does nothing else."""

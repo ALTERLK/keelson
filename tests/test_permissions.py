@@ -213,6 +213,36 @@ def test_session_rules_cover_each_part_of_a_compound_command(in_tmp_cwd):
     assert check_permission("run_shell", cmd, mode="default", session_rules=r["rules"])["action"] == "allow"
 
 
+@pytest.mark.parametrize("rule,command,expected", [
+    ("git push*", "git push origin main", "allow"),
+    ("git push*", "git -C app push", "allow"),               # the dialog offers this rule for it
+    ("git push *", "git push origin main", "allow"),
+    ("git *", "git push origin main", "allow"),
+    ("git", "git push", "confirm"),
+    ("n", "npm install x", "confirm"),
+    ("npm i *", "npm install x", "confirm"),
+    ("git push", "git push", "allow"),
+    ("git push", "timeout 5 git push", "allow"),
+    ("git push", "git push origin main", "confirm"),
+    ("git push", "git push; npm install x", "confirm"),
+    ('git push origin "a b"', 'git push origin "a b"', "allow"),
+    ("cd app && git push", "cd app && git push", "allow"),
+    ("cd app && git push", "cd app && git push origin main", "confirm"),
+    ("python*", "python -m pip install x", "confirm"),
+])
+def test_only_a_star_in_an_allow_rule_means_starts_with(in_tmp_cwd, rule, command, expected):
+    r = check_permission("run_shell", {"command": command}, session_rules=[f"run_shell({rule})"])
+    assert r["action"] == expected
+
+
+@pytest.mark.parametrize("command", ["git push origin main", "npm install x && kill 5", "npm run deploy", "terraform apply",
+                                     "uv run pip install x", "echo 'insert into t values (1)' | psql db"])
+def test_the_rules_the_dialog_offers_cover_the_command(in_tmp_cwd, command):
+    r = check_permission("run_shell", {"command": command})
+    assert r["action"] == "confirm" and r["rules"]
+    assert check_permission("run_shell", {"command": command}, session_rules=r["rules"])["action"] == "allow"
+
+
 def test_always_allow_in_project_writes_local_settings_and_trusts(in_tmp_cwd):
     from keelson import paths, trust
     from keelson.tools import save_project_rule

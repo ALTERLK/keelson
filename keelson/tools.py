@@ -999,14 +999,28 @@ def _check_permission_rules(tool_name: str, inp: dict, extra_allow: list[str] | 
     return None
 
 
-def _rules_cover(verdict: safety.Verdict, extra_allow: list[str] | None) -> bool:
-    """Do "always allow" rules cover every part of this shell command that needs an OK?"""
+def _shell_patterns(extra_allow: list[str] | None) -> list[str]:
+    """The patterns of the allow rules for run_shell."""
+    rules = load_permission_rules()["allow"] + [_parse_rule(r) for r in extra_allow or []]
+    return [r["pattern"] for r in rules if r["tool"] == "run_shell" and r["pattern"]]
+
+
+def _rules_cover(command: str, verdict: safety.Verdict, extra_allow: list[str] | None) -> bool:
+    """Do "always allow" rules cover every part of this shell command that needs an OK?
+
+    A rule with `*` is compared with the key of the command (`git push` for `git -C x push`), so that `python*` does
+    not allow `python -m pip install x`; a rule without one has to be the command itself, or the whole line."""
     if not verdict.can_always_allow:
         return False
-    prefixes = [r["pattern"] for r in load_permission_rules()["allow"] + [_parse_rule(r) for r in extra_allow or []]
-                if r["tool"] == "run_shell" and r["pattern"]]
-    return all(any(_pattern_matches(p, key) or key.startswith(p.rstrip("*").rstrip()) for p in prefixes)
-               for key in verdict.rule_keys)
+    patterns = _shell_patterns(extra_allow)
+    exact = [p for p in patterns if not p.endswith("*")]
+    if command.strip() in exact:
+        return True
+    starts = [p.rstrip("*") for p in patterns if p.endswith("*")]
+    asked = [change for change in verdict.changes if change.keys and not set(change.forms).intersection(exact)]
+    known = {key for change in verdict.changes for key in change.keys}
+    keys = [key for change in asked for key in change.keys] + [key for key in verdict.rule_keys if key not in known]
+    return all(any(f"{key} ".startswith(start) for start in starts) for key in keys)
 
 
 def _assess(tool_name: str, inp: dict) -> safety.Verdict | None:
@@ -1111,7 +1125,7 @@ def check_permission(
                 return _ask(mode, tool_name, inp, off, rules=[f"run_shell({_first_word(inp)}*)"])
             return {"action": "allow"}
         if tool_name == "run_shell":
-            if _rules_cover(verdict, session_rules):
+            if _rules_cover(inp.get("command", ""), verdict, session_rules):
                 return {"action": "allow"}
             rules = [f"run_shell({key}*)" for key in verdict.rule_keys] if verdict.can_always_allow else []
         else:
