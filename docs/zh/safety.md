@@ -11,7 +11,8 @@
 
 | 风险 | Keelson 的做法 | 代码 |
 |---|---|---|
-| `rm -rf ~`、`Remove-Item $env:USERPROFILE -Recurse`、`del /s` 等 | shell 里所有删除方式一律拒绝（`bash -c`、`cmd /c`、`ForEach-Object { … }`、`xargs`、`find -delete` 里的也算），并告诉模型改用 `delete_files`。 | `keelson/safety.py` |
+| `rm -rf ~`、`Remove-Item $env:USERPROFILE -Recurse`、`del /s` 等 | 权限门认得的删除方式在 shell 里一律拒绝，并告诉模型改用 `delete_files`。写在循环、括号、`$( … )`、`bash -c`、`cmd /c` 里，或跟在 `xargs`、`timeout`、`uv run` 之类后面的也算，`find -delete` 同样拒绝。 | `keelson/safety.py` |
+| 在容器里或另一台电脑上删除：`docker exec web rm -rf /data`、`ssh host rm …` | 询问，而且永远不能“一直允许”。`delete_files` 管不到那里。 | 同上 |
 | 擦除磁盘或分区：`dd of=/dev/…`、`mkfs.*`、`Format-Volume`、`Clear-Disk`、`format D:`、`wipefs`、`diskpart` | 任何模式下都拒绝。 | `safety.assess_shell` |
 | 变量没设置：`rm -rf $DIR/` 变成 `rm -rf /` | 判断路径前，先按 shell 的方式展开变量。展开不了的，整条命令按危险处理：要询问，而且只能允许一次。 | `safety.expand` |
 | 移动或删除主目录、盘符根、项目目录本身或它的上级 | 任何模式都拒绝，`--yolo` 也一样。 | `safety.describe_protected` |
@@ -36,7 +37,7 @@
 
 - **这不是沙箱。** Keelson 跑的命令（测试、构建脚本、`python script.py`）以你的账户权限运行。Keelson 只能判断它看得到的命令行，看不到程序运行起来之后做了什么。脚本里删文件，拦不住；不过它在*项目内*造成的改动，`/undo` 仍然能还原。
 - **撤不回的：** 装好的包、提交和推送、数据库、部署、服务器、容器、发到网络上的东西，以及 shell 命令改动的项目外文件。上面表里的命令，权限门会先问你。它按名字识别这些命令，清单在 `keelson/effects.py`。
-- **撤不回、也不会问你的：** 普通的本地 `git commit`（只留在你的电脑上，git 自己能撤回：`git reset --soft HEAD~1`）；`docker compose up` 启动、`docker compose down` 删除的容器（不带 `-v` 时数据卷还在）；写在脚本里、而脚本名看不出来的迁移或部署；权限门不认识的程序。
+- **撤不回、也不会问你的：** 普通的本地 `git commit`（只留在你的电脑上，git 自己能撤回：`git reset --soft HEAD~1`）；`docker compose up` 启动、`docker compose down` 删除的容器（不带 `-v` 时数据卷还在）；写在脚本里、而脚本名看不出来的迁移或部署；权限门不认识的程序。`git fetch`，以及构建或运行时自己下载依赖的工具（`cargo build`、`uv run`），也不会问。
 - **不进快照的：** `.gitignore` 忽略的文件（除非是 Keelson 自己的文件工具改的）、`node_modules`、`.venv` 之类的目录、超过 50 MB 的新文件。用 `delete_files` 删它们照样进回收站。
 - **没有 git 时**，只有 Keelson 自己的文件工具能撤销。终端会明确提示，普通 shell 命令也会改为先询问再执行。
 - 项目目录如果是主目录或盘符根，太大无法快照；请打开具体的项目目录。

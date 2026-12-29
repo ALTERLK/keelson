@@ -15,8 +15,8 @@ in [Safety and undo](docs/safety.md).
     removing containers, writing outside the project, MCP and unknown tools
     ask you first and say why, because `/undo` cannot reverse them;
   - force-pushes, `sudo`, `curl … | sh`, paths with unset variables, and
-    deleting a database, volume, cluster or cloud resource can only be allowed
-    once, never always.
+    deleting a database, volume, cluster, cloud resource or files in a
+    container can only be allowed once, never always.
 - **Some things are refused in every mode, `--yolo` included**: moving or
   deleting the home folder, a drive root, the project or a folder above it;
   writing system folders or Keelson's checkpoint store; wiping disks

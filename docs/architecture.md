@@ -81,14 +81,14 @@ undone?** (`keelson/safety.py`; for databases, deployments and servers
   reason: `/undo` cannot reverse them. Commands are recognised by name; a plain
   local `git commit` does not ask.
 - Force-pushes, `sudo`, `curl … | sh`, paths containing unset variables, and
-  deleting a database, volume, cluster or cloud resource ask and can only be
-  allowed once.
+  deleting a database, volume, cluster, cloud resource or files in a container
+  ask and can only be allowed once.
 - Deleting from the shell is refused (the model is pointed at `delete_files`),
   and so is touching the home folder, a drive root, the project or its parents,
   or a system folder, in every mode.
 
 Before judging a path the gate expands `~`, `$HOME`, `$env:USERPROFILE` and
-`%VAR%`, and it splits compound commands into segments. Reasons are written in
+`%VAR%`, and it judges every command in a compound command line. Reasons are written in
 the interface language.
 
 - Five modes: `default`, `acceptEdits` (same as default, kept for

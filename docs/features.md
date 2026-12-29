@@ -45,7 +45,7 @@ folder. Models make mistakes, and can be steered by hostile text in a file.
 | `delete_files` inside the project | allow | goes to the Recycle Bin |
 | A plain local `git commit` | allow | stays on your machine; git itself can take it back |
 | Installing packages, network access, `git push`, history rewrites, changing a database, a deployed service, servers or cloud resources, removing containers, writing outside the project, MCP and unknown tools | ask, with the reason | `/undo` cannot reverse them |
-| Force-push, `git clean -x`, publishing, `sudo`, `curl … \| sh`, a path with an unset variable, deleting a database, volume, cluster or cloud resource | ask, **once only** | never "always allowed" |
+| Force-push, `git clean -x`, publishing, `sudo`, `curl … \| sh`, a path with an unset variable, deleting a database, volume, cluster, cloud resource or files in a container | ask, **once only** | never "always allowed" |
 | Deleting from the shell (`rm`, `del`, `Remove-Item`, `find -delete`, …) | deny | use `delete_files` |
 | Moving or deleting the home folder, a drive root, the project folder or a folder above it; writing to system folders | deny, in every mode | nothing should do this |
 

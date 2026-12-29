@@ -13,7 +13,8 @@ Two promises, and exactly how far they go.
 
 | Risk | What Keelson does | Code |
 |---|---|---|
-| `rm -rf ~`, `Remove-Item $env:USERPROFILE -Recurse`, `del /s` … | Every way of deleting from the shell is refused (also inside `bash -c`, `cmd /c`, `ForEach-Object { … }`, `xargs`, `find -delete`). The model is told to use `delete_files`. | `keelson/safety.py` |
+| `rm -rf ~`, `Remove-Item $env:USERPROFILE -Recurse`, `del /s` … | Every way of deleting from the shell that the gate knows is refused, also in loops, brackets and `$( … )`, inside `bash -c` and `cmd /c`, behind `xargs`, `timeout`, `uv run` and the like, and `find -delete`. The model is told to use `delete_files`. | `keelson/safety.py` |
+| Deleting in a container or on another computer: `docker exec web rm -rf /data`, `ssh host rm …` | Asked about, and never "always allowed". `delete_files` does not reach there. | same |
 | A variable that was never set: `rm -rf $DIR/` → `rm -rf /` | Variables are expanded the way the shell would expand them before a path is judged. One that cannot be expanded makes the command dangerous: it is asked about and can only be allowed once. | `safety.expand` |
 | Moving or deleting the home folder, a drive root, the project itself or a folder above it | Refused in every mode, `--yolo` included. | `safety.describe_protected` |
 | Erasing a disk or partition: `dd of=/dev/…`, `mkfs.*`, `Format-Volume`, `Clear-Disk`, `format D:`, `wipefs`, `diskpart` | Refused in every mode. | `safety.assess_shell` |
@@ -57,7 +58,8 @@ Said plainly, so nobody relies on more than there is:
   (`git reset --soft HEAD~1`); containers that `docker compose up` starts and
   `docker compose down` removes (without `-v` the volumes stay); a migration or
   a deployment inside a script whose name does not say so; and programs the
-  gate does not know.
+  gate does not know. `git fetch`, and tools that download what they need while
+  they build or run (`cargo build`, `uv run`), do not ask either.
 - **Not in the snapshot:** files ignored by `.gitignore` (unless Keelson's own
   file tools changed them), `node_modules`, `.venv` and similar folders, and new
   files over 50 MB. Deleting them with `delete_files` still goes to the
