@@ -162,6 +162,24 @@ def test_allow_rule_does_not_look_inside_the_line(in_tmp_cwd, monkeypatch):
     assert check_permission("run_shell", {"command": "timeout 5 ls; git push"}, session_rules=rules)["action"] == "confirm"
 
 
+def test_one_denied_path_stops_a_delete(in_tmp_cwd):
+    _deny("delete_files(.env)", "delete_files(secrets/*)")
+    for paths in ([".env"], [".env", "x.txt"], ["x.txt", ".env"], ["x.txt", "secrets/key.pem"]):
+        r = check_permission("delete_files", {"paths": paths})
+        assert r["action"] == "deny" and "permission rule" in r["message"], paths
+    assert check_permission("delete_files", {"paths": ["x.txt", ".env.example"]})["action"] == "allow"
+
+
+def test_allow_rule_for_deletes_has_to_match_every_path(in_tmp_cwd):
+    from pathlib import Path
+
+    home = Path.home()
+    paths = [str(home / "Desktop" / "keelson-a.txt"), str(home / "Desktop" / "keelson-b.txt")]      # outside: asks
+    one, both = f"delete_files({paths[0]})", f"delete_files({home / 'Desktop'}*)"
+    assert check_permission("delete_files", {"paths": paths}, session_rules=[one])["action"] == "confirm"
+    assert check_permission("delete_files", {"paths": paths}, session_rules=[both])["action"] == "allow"
+
+
 def test_allow_rule_overrides_confirm_once_the_folder_is_trusted(in_tmp_cwd):
     from keelson import paths, trust
 

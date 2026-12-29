@@ -965,7 +965,8 @@ def _pattern_matches(pattern: str, value: str) -> bool:
     return value == pattern
 
 
-def _matches_rule(rule: dict, tool_name: str, inp: dict) -> bool:
+def _matches_rule(rule: dict, tool_name: str, inp: dict, *, deny: bool = False) -> bool:
+    """For several paths an allow rule has to match all of them; for a deny rule one is enough."""
     if rule["tool"] != tool_name:
         return False
     if rule["pattern"] is None:
@@ -973,7 +974,7 @@ def _matches_rule(rule: dict, tool_name: str, inp: dict) -> bool:
     values = _rule_values(tool_name, inp)
     if values is None:
         return True
-    if tool_name == "delete_files":
+    if tool_name == "delete_files" and not deny:
         return all(_pattern_matches(rule["pattern"], v) for v in values)
     return any(_pattern_matches(rule["pattern"], v) for v in values)
 
@@ -982,7 +983,7 @@ def _denies(rule: dict, tool_name: str, inp: dict, commands: list[str]) -> bool:
     """A deny rule also matches a command in the middle of a line: `timeout 5 git push`, `if ($?) { git push }`.
     ``commands``: the ones the gate found. Allow rules never look at these: one harmless command says nothing about
     the rest of the line."""
-    return _matches_rule(rule, tool_name, inp) or (
+    return _matches_rule(rule, tool_name, inp, deny=True) or (
         rule["tool"] == tool_name and any(_pattern_matches(rule["pattern"], c) for c in commands))
 
 
