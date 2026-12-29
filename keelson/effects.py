@@ -12,7 +12,7 @@ from collections.abc import Iterator
 from typing import NamedTuple
 
 from .platforms import IS_WINDOWS
-from .safety import _INLINE, _INSTALLERS, _LAUNCHERS, _READ_ONLY, _SUBSHELLS, _verb, expand, tokens
+from .safety import _INLINE, _INSTALLERS, _LAUNCHERS, _NAMES_NEXT, _READ_ONLY, _SUBSHELLS, _verb, expand, tokens
 
 EFFECTS = {      # (zh, en), shown after the command
     "database": ("可能改动数据库，/undo 撤不回来", "can change a database; /undo cannot take that back"),
@@ -227,12 +227,14 @@ _FLAGS = {"mariadb-admin": {"-f"}, "mvn": {"-e"}, "mvnw": {"-e"}, "mysqladmin": 
 _VALUES = {"flask": {"-A"}, "gradle": {"--configuration", "--tests"}, "gradlew": {"--configuration", "--tests"},
            "mvn": {"-P", "-pl"}, "mvnw": {"-P", "-pl"}, "cargo": {"--features", "--manifest-path", "--target"},
            "typeorm": {"-d"}}
+_VALUES |= dict.fromkeys(("docker", "nerdctl", "podman"), set(
+    "-m --add-host --cpus --gpus --hostname --ip --label --link --memory --pull --restart --shm-size --ulimit".split()))
 
 # Programs that run the command line after them: what comes in between (matched like the patterns above).
 _RUNNERS = [
     ("bash cmd sh zsh powershell pwsh", r"", _INTERPRETER_VALUES),
     ("babel-node node perl php python ruby ts-node ts-node-dev tsx vite-node", r"", _INTERPRETER_VALUES | {"-e"}),
-    ("bunx cross-env npx pnpx symfony uvx winpty", r"", _OPTION_VALUES),
+    ("bunx cross-env npx pnpx shx symfony uvx winpty", r"", _OPTION_VALUES),
     ("cargo", r"((run|xtask) )?", _OPTION_VALUES),
     ("go", r"run ", {"-C", "-exec", "-ldflags", "-mod", "-tags"}),
     ("wsl", r"", {"-d", "--distribution", "-u", "--user", "--cd"}),
@@ -272,8 +274,18 @@ _NAME_LOOKS = re.compile(
     r"|\b(?:build|changelog|check|config|diff|dry(?: run)?|generate|guide|helpers?|info|lint|list|local(?:host)?|make|new|"
     r"notes|plan|settings|snapshot|status|utils?|validate)$|(?<!database )(?<!db )\bcreate$")
 
-_BEFORE_COMMAND = _LAUNCHERS | {"!", "caffeinate", "do", "elif", "else", "if", "parallel", "setsid", "source", "stdbuf",
-                                "then", "unbuffer", "until", "while"}
+MAX_RUNNERS = 9                           # `uv run npx …`: how many of them are looked through
+MAX_DEPTH = 4                             # and how many `sh -c "sh -c …"`
+_BEFORE_COMMAND = _LAUNCHERS | {"!", "busybox", "caffeinate", "do", "elif", "else", "gsudo", "if", "parallel", "setsid",
+                                "source", "stdbuf", "then", "toybox", "unbuffer", "until", "while"}
+# Options of launchers that take the next word as their value.
+_LAUNCHER_VALUES = {launcher: set(options.split()) for launcher, options in {
+    "caffeinate": "-t -w", "doas": "-C -u", "env": "-C -u --chdir --unset", "exec": "-a", "ionice": "-c -n -p",
+    "nice": "-n --adjustment", "parallel": "-S -a -j --arg-file --colsep --jobs", "stdbuf": "-e -i -o",
+    "sudo": "-C -D -R -T -U -g -h -p -r -t -u --chdir --group --user", "time": "-f -o",
+    "timeout": "-k -s --kill-after --signal", "watch": "-n --interval",
+    "xargs": "-E -I -L -P -a -d -n -s --arg-file --delimiter --max-args --max-lines --max-procs",
+}.items()}
 
 
 # ─── judging one command ─────────────────────────────────────
@@ -377,12 +389,17 @@ def _acts(word: str) -> bool:
 def _code(program: str, words: list[str], script: int) -> str | None:
     """The code on the command line of an interpreter or a shell; "\\n" marks the text of a here-document. What comes
     after the word ``script`` belongs to a script: `python manage.py shell -c "…"`."""
+    if program == "cmd":                  # /d /s /c, in Git Bash //c
+        script = next((i for i, w in enumerate(words) if not w.startswith("/")), len(words))
+    windows = program in ("cmd", "powershell", "pwsh")                # there all words after the flag are the code
     for i, word in enumerate(words[:script + 2]):
-        flag = words[i - 1] if i else ""
+        flag = words[i - 1].lower().replace("//", "/") if i else ""
         if program in _INLINE and (flag in _INLINE[program] or "\n" in word):
             return word
-        if flag.lower() in _SUBSHELLS.get(program, ()) or (
-                program in _SUBSHELLS and re.fullmatch(r"-\w*c(?:ommand)?", flag.lower())):
+        if flag in _SUBSHELLS.get(program, ()) or (
+                program in _SUBSHELLS and re.fullmatch(r"-\w*c(?:ommand)?", flag)):
+            return " ".join(words[i:]) if windows else word
+        if windows and i == script and re.search(r"\s", word) and flag != "-file":     # powershell "rm x"
             return " ".join(words[i:])
     return None
 
@@ -424,17 +441,58 @@ def _by_name(before: list[str], first: str, rest: list[str], named: list[str]) -
     return "", ""
 
 
+class Call(NamedTuple):
+    """One command: `docker compose -f a.yml exec web ls` is the program docker with `compose exec web ls` as ``named``."""
+    first: str
+    program: str
+    rest: list[str]
+    plain: list[int]                      # indexes in ``rest`` of the words that are not options
+    named: list[str]                      # those words
+
+
+def read_call(words: list[str]) -> Call:
+    first, *rest = words
+    program = _program(first)
+    if program == "docker-compose":
+        program, rest = "docker", ["compose", *rest]
+    values = _RUNS.get(program, (None, _OPTION_VALUES))[1] | _VALUES.get(program, set())
+    plain = _plain(rest, values - _FLAGS.get(program, set()))
+    return Call(first, program, rest, plain, [rest[i] for i in plain])
+
+
+def inner_code(call: Call) -> str | None:
+    """The code on the command line of a shell or an interpreter."""
+    return _code(call.program, call.rest, call.plain[0] if call.plain else len(call.rest))
+
+
+def runs_others(call: Call) -> bool:
+    return call.program in _RUNS and not (
+        call.named and call.named[0].lower() in _INSTALLERS.get(call.program, set()) - {"dlx", "exec", "x"})
+
+
+def inner_command(call: Call) -> tuple[list[str], list[str]]:
+    """(words of the runner, the command it runs): `uv run python x.py` → (`uv run`, `python x.py`)."""
+    first, program, rest, plain, named = call
+    inner = re.match(_RUNS[program][0], " ".join([*(re.sub(r"\s+", "_", w) for w in named), ""]).lower())
+    n = inner.group().count(" ") if inner else len(plain)
+    image = _program(named[n - 1]).split(":")[0] if n > 1 and "run" in named[:n - 1] else ""
+    if image in _RULES:                                               # docker run hashicorp/terraform:1.9 apply
+        return [first, *named[:n - 1]], [image, *rest[plain[n - 1] + 1:]]
+    if n >= len(plain) or _CHECKS_SYNTAX.get(program) in rest[:plain[0]]:
+        return [], []
+    return [first, *named[:n]], rest[plain[n]:]
+
+
 def _effects(words: list[str], depth: int) -> list[Effect]:
     """What one command changes, looking through the programs that only run another one."""
     before: list[str] = []                # `uv run python`: the words before the program that does the work
-    for _ in range(9):                    # one round per runner
-        words = words[next((i for i, w in enumerate(words) if not re.match(r"\w+=", w)), len(words)):]     # cross-env A=1 …
+    program = ""
+    for _ in range(MAX_RUNNERS):
+        words = words[launchers(words, program):]                     # cross-env A=1 …
         if not words:
             return []
-        first, *rest = words
-        program = _program(first)
-        if program == "docker-compose":
-            program, rest = "docker", ["compose", *rest]
+        call = read_call(words)
+        first, program, rest, plain, named = call
 
         if program in _DB_CLIENTS:
             reads = _only_reads(program, rest)
@@ -444,42 +502,32 @@ def _effects(words: list[str], depth: int) -> list[Effect]:
         if program == "sls" and IS_WINDOWS and not before:            # Select-String in PowerShell
             return []
 
-        between, values = _RUNS.get(program, (None, _OPTION_VALUES))
-        plain = _plain(rest, (values | _VALUES.get(program, set())) - _FLAGS.get(program, set()))
-        named = [rest[i] for i in plain]
         tries = (_ONLY_TRIES | _ONLY_TRIES_IN.get(program, set())).intersection(rest) or rest[-1:] == ["-h"]
         if named and named[0] in _APP_SHELLS.get(program, ()):
             text = " ".join(rest)
             return [Effect("database", "", False)] if _APP_WRITES_DB.search(text) or _CODE_WRITES_DB.search(text) else []
         if named[:1] == ["exec"] and program in ("k", "kubecolor", "kubectl", "oc"):
             inside = rest[rest.index("--") + 1:] if "--" in rest else [rest[i] for i in plain[2:]]
-            if all(_verb(c[0]) in _READ_ONLY for c in _commands_in(" ".join(inside))) and not _for_good(inside):
+            if all(_verb(c.words[0]) in _READ_ONLY for c in commands_in(" ".join(inside))) and not _for_good(inside):
                 return []                                             # kubectl exec web -- ls /app
         for rule in _RULES.get(program, ()):
             effect = _by_rule(rule, program, rest, named)
             if effect or rule.looks:
                 return [effect] if effect and not tries else []
-        if between is None or (named and named[0].lower() in _INSTALLERS.get(program, ())):
+        if not runs_others(call):
             break                                                     # `yarn add`: judged as an installer
 
-        code = _code(program, rest, plain[0] if plain else len(rest))
+        code = inner_code(call)
         if code is not None and program in _INLINE:
             changes = _CODE_WRITES_DB.search(code) and _CODE_USES_DB.search(code) and ":memory:" not in code
             return [Effect("database", "", False)] if changes else []
         if code is not None:
-            return [effect for _, effect in effects_of(code, depth=depth + 1)] if depth < 4 else []
+            return [effect for _, effect in effects_of(code, depth=depth + 1)] if depth < MAX_DEPTH else []
 
-        inner = re.match(between, " ".join([*(re.sub(r"\s+", "_", w) for w in named), ""]).lower())
-        n = inner.group().count(" ") if inner else len(plain)
-        image = _program(named[n - 1]).split(":")[0] if n > 1 and "run" in named[:n - 1] else ""
-        if image in _RULES:                                           # docker run hashicorp/terraform:1.9 apply
-            before += [first, *named[:n - 1]]
-            words = [image, *rest[plain[n - 1] + 1:]]
-            continue
-        if n >= len(plain) or _CHECKS_SYNTAX.get(program) in rest[:plain[0]]:
+        runner, words = inner_command(call)
+        if not words:
             return []
-        before += [first, *named[:n]]
-        words = rest[plain[n]:]
+        before += runner
     else:
         return []
 
@@ -495,7 +543,8 @@ _CUT = re.compile(r"""(?:"[^"]*(?:"|$)|'[^']*(?:'|$)|&(?!&)|[^"'&;|\n]+)+|&&|\|\
 _HERE = re.compile(r"<<-?\s*(['\"]?)(\w+)\1|@(['\"])$")
 _QUOTED = re.compile(r"\"[^\"]*\"|'[^']*'")
 _SUBSTITUTION = re.compile(r"\$\(([^()]*)(?:\)|$)|`([^`]+)`")
-_PIECES = re.compile(r"""(?:"[^"]*(?:"|$)|'[^']*(?:'|$)|\$\{[^}\s]{0,99}\}|\{\}|[^\s"'(){}])+|[(){}]""")
+_PIECES = re.compile(r"""(?:"[^"]*(?:"|$)|'[^']*(?:'|$)|\$\{[^}\s]{0,99}\}|\{\}|[<>]&|&>|[^\s"'(){}&])+|[(){}&]""")
+_SETS = re.compile(r"(?:\[[\w.]+\])?\$[^\s=!<>]+?[-+*/%]?=(?!=)")     # PowerShell: $x=…, [string]$x=…
 
 
 def _unrun(text: str) -> str:
@@ -503,12 +552,35 @@ def _unrun(text: str) -> str:
     return re.sub(r"`|\$(?=\()", " ", text)
 
 
+def _without_comment(line: str, quote: str) -> tuple[str, str]:
+    """``line`` up to its comment, and the quote still open at its end (``quote``: the one open at its start). Outside
+    PowerShell an escaped quote is replaced, so that quotes come in pairs everywhere else."""
+    out, i = [], 0
+    while i < len(line):
+        c = line[i]
+        if c == "\\" and not IS_WINDOWS and quote != "'" and line[i + 1:i + 2] in ("'", '"', "`", "$", "\\"):
+            escaped = line[i + 1]
+            inside = "'" if quote and "'" not in line else ""
+            out.append(escaped + c if escaped == c else inside if escaped in "'\"" else "_")
+            i += 2
+            continue
+        if quote:
+            quote = "" if c == quote else quote
+        elif c in "'\"":
+            quote = c
+        elif c == "#" and (not i or line[i - 1].isspace() or line[i - 1] == ";"):
+            break
+        out.append(c)
+        i += 1
+    return "".join(out), quote
+
+
 def _flat(command: str) -> str:
-    """One command per line: lines that go on in the next one are joined, and a here-document or here-string becomes one
-    quoted word, since its text is no command (unless a shell reads it)."""
+    """One command per line, without comments: lines that go on in the next one are joined, and a here-document or
+    here-string becomes one quoted word, since its text is no command (unless a shell reads it)."""
     sign = "`" if IS_WINDOWS else "\\"
     lines, text = [""], []
-    end, literal, goes_on = "", False, True
+    end, literal, goes_on, quote = "", False, True, ""
     for line in command.split("\n"):
         if IS_WINDOWS:
             line = line.rstrip("\r")
@@ -516,26 +588,29 @@ def _flat(command: str) -> str:
             if line.strip() != end and not (end[1:] == "@" and line.startswith(end)):
                 text.append(line)
                 continue
-            quote = "" if lines[-1].count('"') % 2 else '"'           # git commit -m "$(cat <<EOF …
-            body = "\n".join([*text, ""]).replace('"', "'" if quote else " ")
-            lines[-1] += f" {quote}{_unrun(body) if literal else body}{quote}{line.strip()[len(end):]}"
+            mark = "" if lines[-1].count('"') % 2 else '"'            # git commit -m "$(cat <<EOF …
+            body = "\n".join([*text, ""]).replace('"', "'" if mark else " ")
+            after, quote = _without_comment(line.strip()[len(end):], quote)
+            lines[-1] += f" {mark}{_unrun(body) if literal else body}{mark}{after}"
             text, end = [], ""
             continue
-        here = _HERE.search(line)
-        if here and not re.search(r"(?:^|[\s|;&(/])(?:ba|z)?sh(?=\s|$)", line):
+        code, still = _without_comment(line, quote)
+        here = _HERE.search(code)
+        if here and not re.search(r"(?:^|[\s|;&(/])(?:ba|z)?sh(?=\s|$)", code):
             end, literal = here.group(2) or here.group(3) + "@", "'" in here.group() or here.group(1) == '"'
-            line = line[:here.start()] + line[here.end():]
+            code, still = _without_comment(code[:here.start()] + code[here.end():], quote)
+        quote = still
         if goes_on:
-            lines[-1] += line
+            lines[-1] += code
         else:
-            lines.append(line)
-        goes_on = "#" not in line and line[-1:] == sign and line[-2:-1].isspace()        # a comment ends with its line
+            lines.append(code)
+        goes_on = code[-1:] == sign and code[-2:-1].isspace()
         if goes_on:
             lines[-1] = lines[-1][:-1]
     return "\n".join([*lines, *text])
 
 
-def _printed(part: str) -> list[str]:
+def printed(part: str) -> list[str]:
     """What `echo "…"`, or a bare text in PowerShell, hands to the next command."""
     words = tokens(part)
     if words and words[0].lower() in ("echo", "printf", "write-output"):
@@ -543,9 +618,38 @@ def _printed(part: str) -> list[str]:
     return words[:1] if part[:1] in ("'", '"') else []
 
 
-def _commands_in(part: str) -> list[list[str]]:
-    """The commands in one part of a command line, as words: also those in `{ … }`, `( … )` and `$( … )`, behind `&`,
-    `$out =` or `-exec`, and behind launchers such as `time`, `env A=1`, `xargs -n 1` and `then`."""
+def launchers(words: list[str], runner: str = "") -> int:
+    """How many words come before the command itself: `A=1`, `then`, `sudo -u me`, `timeout -s KILL 5`, `xargs -n 1`.
+    ``runner``: the program that runs it; the `watch` in `npm run watch` is a name."""
+    if runner in _NAMES_NEXT:
+        return 0
+    i, by = 0, ""
+    while i < len(words):
+        word, name = words[i], _verb(words[i])
+        if by == "command" and word in ("-v", "-V"):                  # only looks the command up
+            return i - 1
+        if name in _BEFORE_COMMAND:
+            by = name
+        elif by == "if" and word.lower() in ("exist", "defined", "errorlevel"):       # cmd: if exist x …
+            i += 1
+        elif by and word in _LAUNCHER_VALUES.get(by, ()):
+            i += 1
+        elif not (re.match(r"[A-Za-z_]\w*\+?=", word) or by and (not name or re.match(r"-|[\d.]+\w?$", word))
+                  or by == "if" and (word.lower() in ("not", "/i") or "==" in word)
+                  or by == "start" and re.match(r"/[A-Za-z]+$", word)):
+            return i
+        i += 1
+    return len(words)
+
+
+class Found(NamedTuple):
+    words: list[str]
+    by: list[str]                         # the launchers before it
+    inside: bool                          # in `$( … )` or `( … )`
+
+
+def texts_in(part: str) -> list[str]:
+    """``part`` without its `$( … )`, then what stands in those."""
     if IS_WINDOWS:
         part = part.replace("`", " ")     # it escapes a character there and runs nothing
     texts = [_QUOTED.sub(lambda m: m.group() if m.group()[0] == '"' else _unrun(m.group()), part)]
@@ -553,54 +657,113 @@ def _commands_in(part: str) -> list[list[str]]:
         inside = _SUBSTITUTION.findall(texts[0])
         texts[0] = _SUBSTITUTION.sub("_", texts[0])
         texts += [a or b for a, b in inside]
-    commands: list[list[str]] = []
-    for text in texts:
-        first = words = []
-        commands.append(first)
-        runs, called = True, False        # not the arguments of a method, nor what follows a closing bracket
+    return texts
+
+
+def commands_in(part: str, local: dict[str, str | None] | None = None) -> list[Found]:
+    """The commands in one part of a command line: also those in `{ … }`, `( … )` and `$( … )`, behind `&`, `$out =` or
+    `-exec`, and behind launchers such as `time`, `env A=1`, `xargs -n 1` and `then`."""
+    commands: list[tuple[list[str], bool, bool]] = []                 # words, called with `&`, inside brackets
+
+    for n, text in enumerate(texts_in(part)):
+        outer: list[tuple[list[str], bool, bool]] = []                # the commands around the brackets we are in
+        words: list[str] = []
+        commands.append((words, False, n > 0))
+        runs = True                       # not the arguments of a method, nor what follows a closing bracket
+        called = given = False            # behind `&`; behind `$out =`
+        last = ""
         for match in _PIECES.finditer(text):
             piece = match.group()
-            if piece in ("(", "{", "&"):
-                words, called = [], piece == "&"
-                runs = piece != "(" or not re.match(r"\w", text[match.start() - 1:match.start()])
-                commands.append(words)
+            before, last = last, piece
+            if piece in ("&", "(", "{") or (before in (")", "}") and piece in ("do", "else", "then")):
+                if piece in ("(", "{"):
+                    outer.append((words, runs, given))
+                runs = piece != "(" or not (re.match(r"\w", text[match.start() - 1:match.start()])
+                                            or re.fullmatch(r"[A-Za-z_]\w*\+?=", before))     # a.b(…), bash: a=(…)
+                called, given, words = piece == "&", False, []
+                commands.append((words, called, n > 0 or piece == "(" or bool(outer and piece == "&")))
+            elif piece == ")" and not outer and (len(words) == 1 or words[:1] == ["case"]) and re.match(
+                    r"\s*[^\s\d<>&]", text[match.end():]):              # case $x in rm) …
+                if len(words) == 1:
+                    words.clear()
+                else:
+                    words = []
+                    commands.append((words, False, n > 0))
+                runs = True
             elif piece in (")", "}"):
-                runs = False
-            elif IS_WINDOWS and not words and not called and re.fullmatch(r"(['\"])[^'\"\\/]*\1", piece):
-                runs = False              # a text, in PowerShell
+                words, runs, given = outer.pop() if outer else (words, False, False)
+                runs = runs and bool(words)
             elif runs and piece != "`":
+                if not words and (sets := _SETS.match(piece)):
+                    piece, given = piece[sets.end():], True
+                elif len(words) == 1 and words[0][0:1] in ("$", "[") and re.fullmatch(r"[-+*/%]?=", piece):
+                    words.clear()
+                    piece, given = "", True
+                if not piece:
+                    continue
+                if not words and (given and re.match(r"['\"@$\d]", piece) or IS_WINDOWS and not called and re.fullmatch(
+                        r"(['\"])[^'\"\\/]*\1", piece)):
+                    runs = False          # a text, in PowerShell
+                    continue
                 words += tokens(piece)
-        if first[1:2] == ["="] and first[0].startswith("$"):
-            del first[:len(first) if re.match(r"\s*\S+\s*=\s*['\"@]", text) else 2]           # a string, a list
-    for command in commands[:]:
-        at = next((i for i, w in enumerate(command) if w in ("-exec", "-execdir", "-ok")), None)
-        if at is not None:
-            commands.append(command[at + 1:])
-    for command in commands:
-        launched = False
-        while command and (_verb(command[0]) in _BEFORE_COMMAND or launched and (
-                not _verb(command[0]) or re.match(r"-|\w+=|\d+\w?$", command[0]))):
-            launched = True
-            del command[0]
-    return [command for command in commands if command]
+
+    found: list[Found] = []
+    for words, called, inside in commands:
+        if words[1:2] == ["="]:           # an entry of a hash table
+            continue
+        at = launchers(words)
+        starts = [at]
+        flags = ("-exec", "-execdir", "-ok", "-okdir")
+        if words[at:at + 1] and _verb(words[at]) in ("fd", "fdfind"):
+            flags = ("-x", "-X", "--exec", "--exec-batch")
+        if words[at:at + 1] and _verb(words[at]) in ("fd", "fdfind", "find"):
+            starts += [i + 1 for i in range(at, len(words)) if words[i] in flags]
+        for start, end in zip(starts, [*starts[1:], len(words)], strict=True):
+            command, by = words[start:end], words[:start] if start == at else []
+            if start != at:
+                command = command[launchers(command):]
+            elif len(starts) > 1:
+                command = words[at:]
+            if not command:
+                if by:
+                    found.append(Found([], by, inside))
+                continue
+            if called or not IS_WINDOWS:                              # & $psql -c "…"
+                command[0] = expand(command[0], local)[0]
+            found.append(Found(command, by, inside))
+    return found
 
 
-def effects_of(command: str, local: dict[str, str] | None = None, *, depth: int = 0) -> Iterator[tuple[str, Effect]]:
-    """(part of the command line, what it changes). ``local``: variables set earlier in the same command line;
-    ``depth``: how many `sh -c "…"` it stands in."""
+def parts_of(command: str) -> Iterator[tuple[str, str]]:
+    """(part, the part whose output it reads) for the pieces between `;`, `&&`, `||`, `|` and line ends."""
     part = source = ""
-    drops = bool(_DROPS.search(command))                              # cat drop.sql | psql
     for match in _CUT.finditer(_flat(command)):
         if match.group() in ("&&", "||", "|", ";", "\n"):
             source = part if match.group() == "|" else ""
             continue
         part = match.group().strip()
-        for words in _commands_in(part) if part[:1] != "#" else ():
-            words[0] = expand(words[0], local)[0]                     # & $psql -c "…"
+        if part:
+            yield part, source
+
+
+def shown(part: str) -> str:
+    """``part`` for a message: without the text of a here-document, and not endlessly long."""
+    part = re.sub(r"\s*\n.*", " …", part, flags=re.DOTALL)
+    return part if len(part) <= 500 else part[:500] + " …"
+
+
+def effects_of(command: str, local: dict[str, str | None] | None = None, *, depth: int = 0) -> Iterator[tuple[str, Effect]]:
+    """(part of the command line, what it changes). ``local``: variables set earlier in the same command line;
+    ``depth``: how many `sh -c "…"` it stands in."""
+    drops = bool(_DROPS.search(command))                              # cat drop.sql | psql
+    for part, source in parts_of(command):
+        for words, _, _ in commands_in(part, local):
+            if not words:
+                continue
             names = {_verb(w) for w in words}
             if source and (names & _DB_CLIENTS or names & _APP_SHELLS.keys()):
-                words += _printed(source)
+                words += printed(source)
             for effect in _effects(words, depth):
                 if effect.key in _DB_CLIENTS and drops:
                     effect = effect._replace(once=True)
-                yield re.sub(r"\s*\n.*", " …", part, flags=re.DOTALL), effect
+                yield shown(part), effect
